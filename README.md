@@ -33,10 +33,10 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## Difficulty levels
 
-- **Beginner** – single obvious faults, live-voltage print overlay, cheap hints
-- **Intermediate** – control circuit faults (contacts, seal-in, loose wiring)
-- **Advanced** – 3-phase power, single-phasing, open windings, transformer fuses
-- **Expert** – PLC-controlled conveyor: sensors, output modules, feedback faults
+- **Beginner** (15 scenarios) – single obvious faults, live-voltage print overlay, cheap hints
+- **Intermediate** (15) – control circuit faults (contacts, seal-in, loose wiring)
+- **Advanced** (15) – 3-phase power, single-phasing, open windings, transformer fuses
+- **Expert** (15) – PLC-controlled conveyor: sensors, output modules, feedback faults
 
 ## Scoring
 

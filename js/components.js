@@ -25,12 +25,12 @@ TYPES.disconnect = {
   init(c) { c.on = true; c.locked = false; },
   elements(c, E) {
     [0, -120, 120].forEach((a, i) => E.push({ k: 'V', a: P(c, 'L' + (i + 1)), b: 'GND', ac: polar(VPH, a) }));
-    if (c.on) for (let i = 1; i <= 3; i++) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
+    if (c.on) for (let i = 1; i <= 3; i++) if (!c.f['pole' + i]) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
   },
   ohms(c, E) {
     for (let i = 1; i <= 3; i++) {
       E.push({ k: 'R', a: P(c, 'L' + i), b: 'GND', r: 0.08 });
-      if (c.on) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
+      if (c.on && !c.f['pole' + i]) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
     }
   },
   render(c, g) {
@@ -57,6 +57,7 @@ TYPES.disconnect = {
     c._st.textContent = c.on ? 'ON' : 'OFF';
     c._lock.setAttribute('visibility', c.locked ? 'visible' : 'hidden');
   },
+  part: 'disconnect switch', cost: 310,
   inspect: (c) => `${c.label}: 30 A, 600 V rotary disconnect. Handle is ${c.on ? 'ON' : 'OFF'}${c.locked ? ', locked & tagged' : ''}. ` +
     'The LINE side (top) terminals are fed from the MCC and remain energized even with the handle OFF.',
   menu(c, app) {
@@ -74,8 +75,15 @@ TYPES.fuse = {
   size: (c) => c.small ? { w: 28, h: 90 } : { w: 34, h: 110 },
   terms(c) { const s = this.size(c); return [['1', s.w / 2, 0, 'up'], ['2', s.w / 2, s.h, 'down']]; },
   init() { },
-  elements(c, E) { if (!c.f.blown) E.push({ k: 'S', a: P(c, '1'), b: P(c, '2') }); },
+  elements(c, E) { if (!c.f.blown) E.push({ k: 'R', a: P(c, '1'), b: P(c, '2'), r: c.small ? 0.05 : 0.01 }); },
   ohms(c, E) { if (!c.f.blown) E.push({ k: 'R', a: P(c, '1'), b: P(c, '2'), r: c.small ? 0.3 : 0.02 }); },
+  settle(c, s) {
+    if (c.f.blown) return false;
+    const a = P(c, '1'), b = P(c, '2');
+    const I = (s.vac(a, b) + Math.abs(s.vdc(a, b))) / (c.small ? 0.05 : 0.01);
+    if (I > 5 * parseFloat(c.rating)) { c.f.blown = true; s.event(`💥 ${c.label} BLEW (fault current about ${Math.round(I)} A)`); return true; }
+    return false;
+  },
   render(c, g) {
     const { w, h } = this.size(c);
     el('rect', { x: 0, y: 0, width: w, height: h, rx: 4, class: 'body-dark' }, g);
@@ -127,18 +135,18 @@ TYPES.contactor = {
   dc: (c) => c.coil === '24VDC',
   elements(c, E) {
     const dc = this.dc(c);
-    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: dc ? 48 : 300 });
+    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? 0.4 : dc ? 48 : 300 });
     this.contacts(c, E);
   },
   contacts(c, E) {
-    if (c.on) {
+    if (c.on || c.f.welded) {
       for (let i = 1; i <= 3; i++) if (!c.f['pole' + i]) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
       if (!c.f.aux13) E.push({ k: 'S', a: P(c, '13'), b: P(c, '14') });
       if (!c.f.aux23) E.push({ k: 'S', a: P(c, '23'), b: P(c, '24') });
     }
   },
   ohms(c, E) {
-    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: this.dc(c) ? 48 : 46 });
+    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? 0.4 : this.dc(c) ? 48 : 46 });
     this.contacts(c, E);
   },
   settle(c, s) {
@@ -165,11 +173,12 @@ TYPES.contactor = {
     txt(g, 162, 138, 'aux contacts', 'clbl tiny');
   },
   refresh(c) {
-    c._ind.setAttribute('y', c.on ? 88 : 76);
-    c._ind.setAttribute('fill', c.on ? '#43a047' : '#9e9e9e');
-    c._indT.textContent = c.on ? 'PULLED IN' : 'OFF';
+    const on = c.on || c.f.welded;
+    c._ind.setAttribute('y', on ? 88 : 76);
+    c._ind.setAttribute('fill', on ? '#43a047' : '#9e9e9e');
+    c._indT.textContent = on ? 'PULLED IN' : 'OFF';
   },
-  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.coil}. The indicator shows it is ${c.on ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}. Aux contacts 13-14 and 23-24 are normally open. No visible damage from the outside.`,
+  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.coil}. The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts 13-14 and 23-24 are normally open. No visible damage from the outside.`,
   part: 'contactor', cost: 165,
 };
 
@@ -180,7 +189,7 @@ TYPES.overload = {
     ['T1', 25, 170, 'down'], ['T2', 60, 170, 'down'], ['T3', 95, 170, 'down'], ['96', 130, 170, 'down'], ['98', 160, 170, 'down']],
   init(c) { c.tripped = !!c.startTripped; c.heat = c.tripped ? 1 : 0; },
   contacts(c, E) {
-    for (let i = 1; i <= 3; i++) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
+    for (let i = 1; i <= 3; i++) if (!c.f['heater' + i]) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
     if (!c.tripped && !c.f.ncOpen) E.push({ k: 'S', a: P(c, '95'), b: P(c, '96') });
     if (c.tripped) E.push({ k: 'S', a: P(c, '97'), b: P(c, '98') });
   },
@@ -189,7 +198,7 @@ TYPES.overload = {
   update(c, s, dt) {
     const m = s.c[c.motor];
     const I = m ? Math.max(...m.I) : 0;
-    const r = I / c.FLA;
+    const r = I / (c.f.lowSetting ? 2.5 : c.FLA);
     if (r > 1.15) c.heat += dt * (r * r - 1.3) / 140;
     else c.heat = Math.max(0, c.heat - dt * 0.08);
     if (c.heat >= 1) {
@@ -207,7 +216,7 @@ TYPES.overload = {
       el('line', { x1: 50 + p[0] * 0.75, y1: 70 + p[1] * 0.75, x2: 50 + p[0], y2: 70 + p[1], stroke: '#333' }, g);
     }
     el('line', { x1: 50, y1: 70, x2: 62, y2: 58, stroke: '#c62828', 'stroke-width': 3 }, g);
-    txt(g, 50, 106, `FLA ${c.FLA} A`, 'clbl tiny');
+    c._dial = txt(g, 50, 106, `FLA ${c.FLA} A`, 'clbl tiny');
     el('rect', { x: 112, y: 54, width: 56, height: 24, rx: 3, fill: '#111' }, g);
     c._flag = el('rect', { x: 115, y: 57, width: 50, height: 18, fill: '#616161' }, g);
     c._flagT = txt(g, 140, 70, 'OK', 'clbl tiny');
@@ -218,11 +227,13 @@ TYPES.overload = {
     txt(g, 140, 140, '95-96 NC  97-98 NO', 'clbl tiny');
   },
   refresh(c) {
+    c._dial.textContent = `SET ${c.f.lowSetting ? 2.5 : c.FLA} A`;
     c._flag.setAttribute('fill', c.tripped ? '#ff9800' : '#616161');
     c._flagT.textContent = c.tripped ? 'TRIPPED' : 'OK';
   },
-  inspect: (c) => `${c.label}: thermal overload relay set at ${c.FLA} A. Trip flag: ${c.tripped ? 'TRIPPED' + (c.heat > 0.6 ? ' — the relay is still hot and won\'t reset yet' : ' — it has cooled and can be reset') : 'not tripped'}. 95-96 is the NC control contact, 97-98 the NO alarm contact.`,
-  menu: (c, app) => [{ label: 'Press RESET', run: () => app.resetOL(c) }],
+  inspect: (c) => `${c.label}: thermal overload relay. The FLA dial is set at ${c.f.lowSetting ? 2.5 : c.FLA} A. Trip flag: ${c.tripped ? 'TRIPPED' + (c.heat > 0.6 ? ' — the relay is still hot and won\'t reset yet' : ' — it has cooled and can be reset') : 'not tripped'}. 95-96 is the NC control contact, 97-98 the NO alarm contact.`,
+  menu: (c, app) => [{ label: 'Press RESET', run: () => app.resetOL(c) },
+    { label: `Set FLA dial to motor nameplate (${c.FLA} A)`, repair: true, run: () => { const was = c.f.lowSetting; c.f.lowSetting = false; app.say(was ? `You turn the FLA dial from 2.5 A up to ${c.FLA} A to match the motor nameplate.` : `The dial was already at ${c.FLA} A.`); } }],
   part: 'overload relay', cost: 120,
 };
 
@@ -272,7 +283,8 @@ TYPES.pb = {
   closed(c) {
     if (c.f.open) return false;
     if (c.f.welded) return true;
-    return c.kind === 'NC' ? !c.pressed : c.pressed;
+    const p = c.pressed || !!c.f.stuck;
+    return c.kind === 'NC' ? !p : p;
   },
   elements(c, E) { if (this.closed(c)) E.push({ k: 'S', a: P(c, c.t[0]), b: P(c, c.t[1]) }); },
   ohms(c, E) { if (this.closed(c)) E.push({ k: 'R', a: P(c, c.t[0]), b: P(c, c.t[1]), r: 0.1 }); },
@@ -297,14 +309,15 @@ TYPES.pb = {
     txt(g, 60, 134, (c.kind === 'NC' ? 'NC' : 'NO') + ' contact', 'tiny-dark');
   },
   refresh(c) {
-    c._cap.setAttribute('transform', c.pressed ? 'scale(0.86)' : '');
-    c._cap.setAttribute('filter', c.pressed ? 'brightness(0.7)' : '');
+    const p = c.pressed || c.f.stuck;
+    c._cap.setAttribute('transform', p ? 'scale(0.86)' : '');
+    c._cap.setAttribute('filter', p ? 'brightness(0.7)' : '');
   },
   inspect: (c) => `${c.legend} pushbutton with ${c.kind === 'NC' ? 'normally-closed' : 'normally-open'} contact block (${c.t.join('-')}). ` +
-    (c.estop ? `The mushroom head is currently ${c.pressed ? 'PUSHED IN (stop) — twist to release' : 'pulled out (run position)'}.` : `It is currently ${c.pressed ? 'pressed' : 'released'}.`) +
+    (c.f.stuck ? 'The button is STUCK IN — the guard ring is bent and is holding the button down. ' : '') + (c.estop ? `The mushroom head is currently ${c.pressed ? 'PUSHED IN (stop) — twist to release' : 'pulled out (run position)'}.` : `It is currently ${c.pressed ? 'pressed' : 'released'}.`) +
     ' The contact block looks normal from the outside.',
   menu: (c, app) => c.estop ? [{ label: c.pressed ? 'Twist to release E-stop' : 'Push E-stop', run: () => app.toggleEstop(c) }] : [],
-  part: 'contact block', cost: 38,
+  part: 'pushbutton & contact block', cost: 46,
 };
 
 /* ---------------- Pilot light ---------------- */
@@ -343,8 +356,14 @@ TYPES.motor = {
   size: () => ({ w: 180, h: 130 }),
   terms: () => [['T1', 50, 0, 'up'], ['T2', 90, 0, 'up'], ['T3', 130, 0, 'up']],
   init(c) { c.state = 'off'; c.I = [0, 0, 0]; c.rot = 0; c.shake = 0; },
-  elements(c, E) { for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 35 }); },
-  ohms(c, E) { for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 1.05 + i * 0.02 }); },
+  elements(c, E) {
+    for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 35 });
+    if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
+  },
+  ohms(c, E) {
+    for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 1.05 + i * 0.02 });
+    if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
+  },
   settle(c, s) {
     const w = [1, 2, 3].map(i => s.vac(P(c, 'T' + i), P(c, '_n')));
     const ld = c.load && s.c[c.load];
@@ -355,7 +374,7 @@ TYPES.motor = {
     if (live === 3 && w.every(x => x > 220) && !jam) st = 'run';
     else if (live >= 2) st = 'hum';
     c.state = st;
-    c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
+    c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k * (c.f.bearing ? 2.65 : 1)) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
     return false;
   },
   update(c, s, dt) {
@@ -384,6 +403,7 @@ TYPES.motor = {
   },
   inspect: (c) => `${c.label}: ${c.hp} HP, 480 V, 3-phase, FLA ${c.FLA} A, wye-connected. ` +
     (c.state === 'run' ? 'It is running smoothly.' : c.state === 'hum' ? 'It is humming loudly and vibrating but the shaft is not turning!' : 'It is stopped.') +
+    (c.f.bearing ? ' The drive-end bearing is growling and the motor frame is too hot to keep your hand on.' : '') +
     ' The terminal box leads are labeled T1, T2, T3.',
   part: 'motor', cost: 950,
 };
@@ -579,7 +599,7 @@ TYPES.sensor = {
     const pw = s.vdc(P(c, 'BN'), P(c, 'BU')) > 18;
     const conv = s.c[c.conv];
     const blocked = conv && conv.box >= 0.78 && conv.box <= 0.97;
-    const det = pw && (blocked || !!c.f.dirty);
+    const det = pw && !c.f.dead && (blocked || !!c.f.dirty);
     const ch = pw !== c.powered || det !== c.det;
     c.powered = pw; c.det = det;
     return ch;
