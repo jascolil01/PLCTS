@@ -1,0 +1,579 @@
+'use strict';
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('plcts.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('plcts.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+};
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+const App = {
+  init() {
+    this.renderMenu();
+    $('#btn-exit').onclick = () => { if (!this.done && !confirm('Abandon this work order?')) return; this.stop(); this.showMenu(); };
+    $('#btn-help').onclick = () => this.showHelp();
+    $('#btn-hint').onclick = () => this.hint();
+    $('#btn-complete').onclick = () => this.complete();
+    document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => this.setTool(b.dataset.tool));
+    document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => this.setMode(b.dataset.mode));
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => this.showTab(b.dataset.tab));
+    $('#probe-red').onclick = () => { this.meter.next = 'red'; this.updateProbeUI(); };
+    $('#probe-black').onclick = () => { this.meter.next = 'black'; this.updateProbeUI(); };
+    $('#probe-clear').onclick = () => { this.meter.red = this.meter.black = null; this.meter.next = 'red'; this.drawProbes(); this.updateProbeUI(); };
+    $('#clamp-clear').onclick = () => { this.clamp = null; this.drawProbes(); };
+    $('#live-toggle').onchange = (e) => this.toggleLive(e.target.checked);
+    $('#zoom-in').onclick = () => this.zoom(0.8);
+    $('#zoom-out').onclick = () => this.zoom(1.25);
+    $('#zoom-fit').onclick = () => this.fit();
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#popup')) this.hidePopup(); });
+    window.addEventListener('keydown', (e) => {
+      if ($('#game').hidden || e.target.tagName === 'INPUT') return;
+      if (e.key === 'h') this.setTool('hand'); if (e.key === 'm') this.setTool('meter'); if (e.key === 'c') this.setTool('clamp');
+      if (e.key === 'Escape') this.hidePopup();
+    });
+  },
+
+  /* ================= Menu ================= */
+  renderMenu() {
+    const best = store.get('best', {});
+    const wrap = $('#levels');
+    wrap.innerHTML = '';
+    for (const L of LEVELS) {
+      const scs = SCENARIOS.filter(s => s.level === L.id);
+      const card = document.createElement('div');
+      card.className = 'level';
+      card.style.setProperty('--lc', L.color);
+      card.innerHTML = `<div class="lv-h"><h3>${L.name}</h3><span class="lv-m">${L.id === 'expert' ? 'PLC conveyor' : 'Hard-wired starter'}</span></div>
+        <p>${L.blurb}</p>
+        <button class="btn primary rnd">🎲 Random fault</button>
+        <ul>${scs.map(s => `<li><button class="sc" data-id="${s.id}"><span>${s.title}</span>${best[s.id] ? `<span class="best">${'★'.repeat(best[s.id].stars)} ${best[s.id].score}</span>` : '<span class="best new">new</span>'}</button></li>`).join('')}</ul>`;
+      card.querySelector('.rnd').onclick = () => { const s = scs[Math.floor(Math.random() * scs.length)]; this.start(s.id, true); };
+      card.querySelectorAll('.sc').forEach(b => b.onclick = () => this.start(b.dataset.id, false));
+      wrap.appendChild(card);
+    }
+  },
+  showMenu() { $('#game').hidden = true; $('#menu-screen').hidden = false; this.renderMenu(); window.scrollTo(0, 0); },
+
+  /* ================= Scenario start ================= */
+  start(id, random) {
+    const sc = SCENARIOS.find(s => s.id === id);
+    this.sc = sc; this.random = random;
+    this.level = LEVELS.find(l => l.id === sc.level);
+    this.def = MACHINES[sc.machine]();
+    this.sim = new Sim(this.def);
+    sc.setup(this.sim);
+    for (let i = 0; i < 10; i++) this.sim.step(0.1);
+    this.sim.events = [];
+    this.tool = 'hand';
+    this.meter = { mode: 'VAC', red: null, black: null, next: 'red' };
+    this.clamp = null;
+    this.live = false;
+    this.done = false;
+    this.stats = { t0: performance.now(), hints: 0, parts: [], safety: [], ohmLive: 0, liveUsed: false, timePen: 0, lastRepair: -1, verified: false, runT: 0, zeroPending: false, repairs: 0 };
+    this.hintsShown = [];
+    this.logs = [];
+    $('#menu-screen').hidden = true;
+    $('#game').hidden = false;
+    $('#sc-title').innerHTML = `<span class="badge" style="background:${this.level.color}">${this.level.name}</span> ${random ? 'Work order #' + (4000 + Math.floor(Math.random() * 999)) : sc.title} <span class="mach">— ${this.def.name}</span>`;
+    $('#wo-text').textContent = sc.wo;
+    $('#hints').innerHTML = '';
+    $('#btn-hint').textContent = `💡 Hint (−${this.level.hintCost} pts) · ${sc.hints.length} left`;
+    $('#btn-hint').disabled = false;
+    $('#log').innerHTML = '';
+    $('#note').innerHTML = 'Click any component to <b>inspect</b>, operate or replace it. Use the <b>multimeter</b> to measure between any two terminals.';
+    const lp = this.level.livePrints;
+    $('#live-wrap').hidden = lp === 'off';
+    $('#live-toggle').checked = false;
+    $('#live-label').textContent = lp === 'free' ? 'Live voltage overlay (training aid)' : 'Live voltage overlay (−100 pts)';
+    document.querySelector('[data-tab="plc"]').hidden = !this.def.tags;
+    this.buildScene();
+    this.prints = Schematic.build(sc.machine, $('#print-svg'));
+    if (this.def.tags) this.plcView = PlcView.build($('#plc-view'), this.def.comps.find(c => c.id === 'PLC').program, this.def.tags);
+    else this.plcView = null;
+    this.showTab('scene');
+    this.setTool('hand');
+    this.setMode('VAC');
+    this.updateProbeUI();
+    this.drawProbes();
+    this.addLog(`Work order opened: ${random ? 'random fault' : sc.title}`);
+    this.stop();
+    this.timer = setInterval(() => this.tick(), 100);
+    if (!store.get('helpSeen', false)) { this.showHelp(); store.set('helpSeen', true); }
+  },
+  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; },
+
+  /* ================= Scene ================= */
+  buildScene() {
+    const wrap = $('#scene-wrap');
+    wrap.innerHTML = '';
+    const svg = el('svg', { id: 'scene', viewBox: '0 0 1500 940', preserveAspectRatio: 'xMidYMid meet' });
+    wrap.appendChild(svg);
+    this.svg = svg;
+    this.vb = { x: 0, y: 0, w: 1500, h: 940 };
+    const defs = el('defs', {}, svg);
+    const f = el('filter', { id: 'glow', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
+    el('feGaussianBlur', { stdDeviation: 8 }, f);
+    const pat = el('pattern', { id: 'duct', width: 16, height: 10, patternUnits: 'userSpaceOnUse' }, defs);
+    el('rect', { width: 16, height: 10, fill: '#a7adb3' }, pat);
+    el('rect', { x: 5, y: 0, width: 6, height: 10, fill: '#8d949a' }, pat);
+    const lay = this.def.layout;
+    const gBack = el('g', {}, svg), gComp = el('g', {}, svg), gTerm = el('g', {}, svg);
+    this.gProbe = el('g', { 'pointer-events': 'none' }, svg);
+    for (const a of lay.areas) {
+      el('rect', { x: a.x, y: a.y, width: a.w, height: a.h, rx: 8, class: 'area area-' + a.kind }, gBack);
+      txt(gBack, a.x + 12, a.y + a.h - 10, a.label, 'area-lbl', { 'text-anchor': 'start' });
+    }
+    for (const d of lay.ducts) {
+      el('rect', { x: d.x, y: d.y, width: d.w, height: d.h, fill: 'url(#duct)', stroke: '#7b8288' }, gBack);
+    }
+    for (const n of lay.notes) txt(gBack, n.x, n.y, n.text, 'note-lbl', { 'text-anchor': 'start' });
+    // wire lookup
+    this.wireAt = {};
+    for (const w of this.def.wires) { this.wireAt[w.a] = w.n; this.wireAt[w.b] = w.n; }
+    this.termPos = {};
+    this.termEls = {};
+    for (const c of this.sim.list) {
+      const T = TYPES[c.type];
+      const g = el('g', { transform: `translate(${c.x},${c.y})`, class: 'comp' + (c.x >= 940 ? ' outside' : '') }, gComp);
+      T.render(c, g, this);
+      g.addEventListener('click', (e) => { if (this.dragMoved) return; this.compMenu(c, e); });
+      for (const [n, x, y, dir] of T.terms(c)) {
+        const id = c.id + '.' + n;
+        const ax = c.x + x, ay = c.y + y;
+        this.termPos[id] = { x: ax, y: ay, n, c };
+        const tg = el('g', { class: 'term' }, gTerm);
+        const wn = this.wireAt[id];
+        if (wn !== undefined) {
+          const dy = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;
+          const col = this.def.wireColor(wn);
+          el('line', { x1: ax, y1: ay, x2: ax, y2: ay + dy * 26, stroke: col === '#f5f5f5' ? '#9e9e9e' : col, 'stroke-width': 6, 'stroke-linecap': 'round' }, tg);
+          el('line', { x1: ax, y1: ay, x2: ax, y2: ay + dy * 26, stroke: col, 'stroke-width': 4, 'stroke-linecap': 'round' }, tg);
+          el('rect', { x: ax - 13, y: ay + dy * 17 - 6, width: 26, height: 12, rx: 2, class: 'ferrule' }, tg);
+          txt(tg, ax, ay + dy * 17 + 3.5, wn, 'ferrule-txt');
+        }
+        el('circle', { cx: ax, cy: ay, r: 6.5, class: 'screw' }, tg);
+        el('line', { x1: ax - 4, y1: ay, x2: ax + 4, y2: ay, stroke: '#555', 'stroke-width': 1.5 }, tg);
+        const hit = el('circle', { cx: ax, cy: ay, r: 11, class: 'hit', 'data-term': id }, tg);
+        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : 12), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : n }, tg);
+        hit.addEventListener('click', (e) => { e.stopPropagation(); if (this.dragMoved) return; this.onTerm(id, e); });
+        hit.addEventListener('pointerenter', (e) => this.tip(e, this.termLabel(id)));
+        hit.addEventListener('pointermove', (e) => this.tip(e, this.termLabel(id)));
+        hit.addEventListener('pointerleave', () => this.tip(null));
+        this.termEls[id] = tg;
+      }
+    }
+    this.setupPanZoom();
+    this.refreshScene();
+  },
+  termLabel(id) {
+    const p = this.termPos[id];
+    const c = p.c;
+    let name = c.label || c.legend || c.id;
+    let tn = p.n;
+    if (c.type === 'tb') { tn = `${p.n.slice(0, -1)} (${p.n.endsWith('a') ? 'panel side' : 'field side'})`; }
+    const w = this.wireAt[id];
+    return `<b>${name}</b> · terminal ${tn}${w !== undefined ? ` · wire <b>${w}</b>` : ''}`;
+  },
+  setupPanZoom() {
+    const svg = this.svg;
+    let drag = null;
+    svg.addEventListener('pointerdown', (e) => {
+      this.dragMoved = false;
+      if (e.target.closest('.clickable, .pbtn')) return;
+      drag = { x: e.clientX, y: e.clientY, vb: Object.assign({}, this.vb) };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 5) this.dragMoved = true;
+      if (!this.dragMoved) return;
+      const r = svg.getBoundingClientRect();
+      const s = Math.max(this.vb.w / r.width, this.vb.h / r.height);
+      this.vb.x = drag.vb.x - dx * s; this.vb.y = drag.vb.y - dy * s;
+      this.applyVB();
+    });
+    window.addEventListener('pointerup', () => { drag = null; setTimeout(() => { this.dragMoved = false; }, 0); });
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = svg.getBoundingClientRect();
+      const s = Math.max(this.vb.w / r.width, this.vb.h / r.height);
+      const ox = (r.width * s - this.vb.w) / 2, oy = (r.height * s - this.vb.h) / 2;
+      const px = this.vb.x - ox + (e.clientX - r.left) * s, py = this.vb.y - oy + (e.clientY - r.top) * s;
+      this.zoom(e.deltaY > 0 ? 1.15 : 0.87, px, py);
+    }, { passive: false });
+  },
+  zoom(f, px, py) {
+    const v = this.vb;
+    if (px === undefined) { px = v.x + v.w / 2; py = v.y + v.h / 2; }
+    const nw = Math.min(1800, Math.max(300, v.w * f));
+    const k = nw / v.w;
+    v.x = px - (px - v.x) * k; v.y = py - (py - v.y) * k; v.w = nw; v.h = v.h * k;
+    this.applyVB();
+  },
+  fit() { this.vb = { x: 0, y: 0, w: 1500, h: 940 }; this.applyVB(); },
+  applyVB() { const v = this.vb; this.svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); },
+  refreshScene() {
+    for (const c of this.sim.list) { const T = TYPES[c.type]; if (T.refresh) T.refresh(c); }
+  },
+
+  /* ================= Tooltip & popup ================= */
+  tip(e, html) {
+    const t = $('#tooltip');
+    if (!e) { t.style.display = 'none'; return; }
+    t.innerHTML = html;
+    t.style.display = 'block';
+    t.style.left = (e.clientX + 14) + 'px';
+    t.style.top = (e.clientY + 14) + 'px';
+  },
+  popup(e, title, items) {
+    const p = $('#popup');
+    p.innerHTML = `<div class="pop-h">${title}</div>`;
+    for (const it of items) {
+      const b = document.createElement('button');
+      b.className = 'pop-i' + (it.danger ? ' danger' : '') + (it.repair ? ' repair' : '');
+      b.innerHTML = it.label;
+      b.disabled = !!it.disabled;
+      b.onclick = (ev) => { ev.stopPropagation(); this.hidePopup(); it.run(); };
+      p.appendChild(b);
+    }
+    p.style.display = 'block';
+    const w = p.offsetWidth, h = p.offsetHeight;
+    p.style.left = Math.min(window.innerWidth - w - 8, e.clientX + 6) + 'px';
+    p.style.top = Math.min(window.innerHeight - h - 8, e.clientY + 6) + 'px';
+  },
+  hidePopup() { $('#popup').style.display = 'none'; },
+
+  compMenu(c, e) {
+    const T = TYPES[c.type];
+    const items = [{ label: '🔍 Inspect', run: () => this.say(T.inspect(c, this.sim)) }];
+    if (T.menu) for (const it of T.menu(c, this)) {
+      if (it.repair) { const f = it.run; it.run = () => this.doWork(it.label, f); }
+      items.push(it);
+    }
+    if (T.part) items.push({ label: `🔧 Replace ${T.part} ($${T.cost})`, repair: true, run: () => this.replace(c) });
+    this.popup(e, c.label || c.legend || c.id, items);
+  },
+
+  /* ================= Terminals / tools ================= */
+  onTerm(id, e) {
+    if (this.tool === 'meter') {
+      const which = this.meter.next;
+      this.meter[which] = id;
+      this.meter.next = which === 'red' ? 'black' : 'red';
+      this.meter.placedAt = this.sim.t;
+      this.meter.logged = false;
+      this.meter.ohmWarned = false;
+      this.drawProbes(); this.updateProbeUI();
+    } else if (this.tool === 'clamp') {
+      const w = this.wireAt[id];
+      if (w !== undefined && /^(\d?L\d|T\d)$/.test(w)) {
+        this.clamp = { id, phase: +w.slice(-1) - 1, wire: w };
+        this.addLog(`Clamp placed on wire ${w}`);
+      } else {
+        this.say('The clamp meter measures motor current. Clamp it around one of the motor power conductors (wires L1-L3, 1L1-1L3, 2L1-2L3, 3L1-3L3 or T1-T3).');
+      }
+      this.drawProbes();
+    } else {
+      const items = [
+        { label: '✋ Tug test the wire', run: () => this.tug(id) },
+        { label: '🪛 Re-terminate & torque connection', repair: true, run: () => this.doWork('Re-terminate ' + id, () => this.reterm(id)) },
+      ];
+      if (this.wireAt[id] === undefined) items.splice(0, 2, { label: 'No wire landed on this terminal', disabled: true, run: () => {} });
+      items.push({ label: '📏 Put red probe here', run: () => { this.setTool('meter'); this.meter.next = 'red'; this.onTerm(id); } });
+      items.push({ label: '📏 Put black probe here', run: () => { this.setTool('meter'); this.meter.next = 'black'; this.onTerm(id); } });
+      this.popup(e, this.termLabel(id), items);
+    }
+  },
+  tug(id) {
+    const safe = this.isLocked();
+    if (!safe) this.violation(`Tug-tested terminal ${this.shortTerm(id)} without locking out`);
+    this.stats.timePen += 10;
+    if (this.sim.loose.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire slides right out of the terminal — the screw was loose! It needs to be re-terminated.`);
+    else this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire is tight.`);
+    this.addLog(`Tug test at ${this.shortTerm(id)}`);
+  },
+  reterm(id) {
+    const was = this.sim.loose.has(id);
+    this.sim.loose.delete(id);
+    this.say(was ? `You strip back the wire, re-land it in ${this.shortTerm(id)} and torque the screw. Solid connection now.` : `You re-torque ${this.shortTerm(id)}. It was already tight.`);
+  },
+  shortTerm(id) { const p = this.termPos[id]; if (!p) return id; return `${p.c.label || p.c.legend || p.c.id} ${p.c.type === 'tb' ? p.n.slice(0, -1) + (p.n.endsWith('a') ? '(panel)' : '(field)') : p.n}`; },
+
+  setTool(t) {
+    this.tool = t;
+    document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+    document.body.dataset.tool = t;
+    const help = { hand: 'Hand: click components to inspect/operate/replace. Click a terminal to tug-test or re-terminate. Press & hold buttons on the operator station.', meter: 'Multimeter: click a terminal to place the selected probe. Probes alternate red → black. Pick a mode below.', clamp: 'Clamp meter: click a motor power conductor (L/T wires) to read its current.' };
+    $('#tool-help').textContent = help[t];
+  },
+  setMode(m) {
+    if (this.meter) { this.meter.mode = m; this.meter.logged = false; this.meter.ohmWarned = false; this.meter.placedAt = this.sim ? this.sim.t : 0; }
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  },
+  updateProbeUI() {
+    const m = this.meter;
+    $('#probe-red').innerHTML = `<span class="pdot red"></span> ${m.red ? this.shortTerm(m.red) + (this.wireAt[m.red] !== undefined ? ` <small>[${this.wireAt[m.red]}]</small>` : '') : '<i>not placed</i>'}`;
+    $('#probe-black').innerHTML = `<span class="pdot black"></span> ${m.black ? this.shortTerm(m.black) + (this.wireAt[m.black] !== undefined ? ` <small>[${this.wireAt[m.black]}]</small>` : '') : '<i>not placed</i>'}`;
+    $('#probe-red').classList.toggle('next', m.next === 'red');
+    $('#probe-black').classList.toggle('next', m.next === 'black');
+  },
+  drawProbes() {
+    const g = this.gProbe;
+    g.innerHTML = '';
+    const put = (id, col, lab) => {
+      const p = this.termPos[id]; if (!p) return;
+      el('circle', { cx: p.x, cy: p.y, r: 11, fill: 'none', stroke: col, 'stroke-width': 4 }, g);
+      el('path', { d: `M${p.x} ${p.y} l18 -30`, stroke: col, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      el('rect', { x: p.x + 12, y: p.y - 48, width: 30, height: 18, rx: 4, fill: col }, g);
+      txt(g, p.x + 27, p.y - 35, lab, 'probe-lbl');
+    };
+    if (this.meter.red) put(this.meter.red, '#e53935', 'V+');
+    if (this.meter.black) put(this.meter.black, '#212121', 'COM');
+    if (this.clamp) {
+      const p = this.termPos[this.clamp.id];
+      el('ellipse', { cx: p.x, cy: p.y + (p.y > 500 ? -14 : 14), rx: 16, ry: 9, fill: 'none', stroke: '#fbc02d', 'stroke-width': 5 }, g);
+    }
+  },
+
+  /* ================= Meter reading ================= */
+  readMeter() {
+    const m = this.meter, s = this.sim;
+    if (!m.red || !m.black) return { txt: '- - - -', unit: m.mode === 'OHM' ? 'Ω' : m.mode === 'VAC' ? 'V~' : 'V⎓', raw: null };
+    const j = () => 1 + (Math.random() - 0.5) * 0.003;
+    const fmtV = (v) => { const a = Math.abs(v); return a < 0.02 ? '0.00' : a >= 100 ? v.toFixed(1) : a >= 10 ? v.toFixed(2) : v.toFixed(3); };
+    if (m.mode === 'VAC') { const v = s.vac(m.red, m.black) * j(); return { txt: fmtV(v), unit: 'V~', raw: v }; }
+    if (m.mode === 'VDC') { const v = s.vdc(m.red, m.black) * j(); return { txt: fmtV(v), unit: 'V⎓', raw: v }; }
+    const live = s.vac(m.red, m.black) > 1.5 || Math.abs(s.vdc(m.red, m.black)) > 1.5 || this.liveAt(m.red) || this.liveAt(m.black);
+    if (live) return { txt: 'VOLT', unit: '⚠', raw: 'live', warn: true };
+    const r = s.ohms(m.red, m.black);
+    if (!isFinite(r) || r > 40e6) return { txt: '0.L', unit: 'MΩ', raw: Infinity };
+    const rr = r + 0.15;
+    if (rr < 1000) return { txt: rr < 100 ? rr.toFixed(2) : rr.toFixed(1), unit: 'Ω', raw: rr, beep: rr < 20 };
+    if (rr < 1e6) return { txt: (rr / 1000).toFixed(2), unit: 'kΩ', raw: rr };
+    return { txt: (rr / 1e6).toFixed(2), unit: 'MΩ', raw: rr };
+  },
+  liveAt(t) { return this.sim.vac(t, 'GND') > 30 || Math.abs(this.sim.vdc(t, 'GND')) > 12; },
+  updateMeter() {
+    const r = this.readMeter();
+    $('#lcd-val').textContent = r.txt;
+    $('#lcd-unit').textContent = r.unit;
+    $('#lcd').classList.toggle('warn', !!r.warn);
+    $('#beep').classList.toggle('on', !!r.beep);
+    const m = this.meter;
+    if (m.red && m.black && !m.logged && this.sim.t - m.placedAt > 0.25) {
+      m.logged = true;
+      const label = m.mode === 'OHM' ? 'Ω' : m.mode === 'VAC' ? 'VAC' : 'VDC';
+      this.addLog(`${label}: <span class="r">${this.shortTerm(m.red)}</span> → <span class="b">${this.shortTerm(m.black)}</span> = <b>${r.txt} ${r.unit}</b>`, 'reading');
+      if (m.mode !== 'OHM' && this.isLocked()) this.stats.zeroPending = false;
+      if (r.warn && !m.ohmWarned) {
+        m.ohmWarned = true;
+        this.stats.ohmLive++;
+        this.say('⚠ <b>Your meter is warning VOLTAGE PRESENT in ohms mode.</b> Never measure resistance on an energized circuit — it gives meaningless readings and can blow the meter\'s fuse. Lock out first.');
+      }
+      if (r.beep) this.beep();
+    }
+    // clamp
+    if (this.clamp) {
+      const mtr = this.sim.c[this.def.motor];
+      const I = mtr.I[this.clamp.phase] * (1 + (Math.random() - 0.5) * 0.01);
+      $('#clamp-val').textContent = I < 0.05 ? '0.0' : I.toFixed(1);
+      $('#clamp-where').textContent = 'on wire ' + this.clamp.wire;
+    } else { $('#clamp-val').textContent = '- -'; $('#clamp-where').textContent = 'not clamped'; }
+  },
+  beep() {
+    try {
+      const ac = this.ac || (this.ac = new (window.AudioContext || window.webkitAudioContext)());
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 2700; g.gain.value = 0.04;
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.18);
+    } catch (e) { /* no audio */ }
+  },
+
+  /* ================= Operations ================= */
+  ds() { return this.sim.c[this.def.ds]; },
+  isLocked() { const d = this.ds(); return !d.on && d.locked; },
+  setDS(c, on) {
+    if (on && c.locked) { this.say('The disconnect is locked out. Remove your lock first.'); return; }
+    c.on = on;
+    this.addLog(`Disconnect turned ${on ? 'ON' : 'OFF'}`);
+    this.updateLoto();
+  },
+  lock(c, on) {
+    if (on && c.on) return;
+    c.locked = on;
+    if (on) { this.stats.zeroPending = true; this.say('🔒 Lock and tag applied. <b>Before touching anything, verify zero energy:</b> test your meter on a known live source, then measure the load side of the disconnect (phase-to-phase and phase-to-ground) to prove it is dead.'); }
+    this.addLog(on ? 'LOTO applied to disconnect' : 'LOTO removed');
+    this.updateLoto();
+  },
+  updateLoto() {
+    const d = this.ds();
+    const b = $('#loto');
+    b.className = 'loto ' + (d.locked ? 'locked' : d.on ? 'live' : 'off');
+    b.innerHTML = d.locked ? '🔒 LOCKED OUT' : d.on ? '⚡ ENERGIZED' : '○ OFF (not locked)';
+  },
+  pressPB(c, down) { c.pressed = down; if (down) this.addLog(`Pressed ${c.legend}`); },
+  toggleEstop(c) { c.pressed = !c.pressed; this.addLog(c.pressed ? 'E-STOP pushed in' : 'E-STOP released (twisted out)'); },
+  resetOL(c) {
+    if (!c.tripped) { this.say(`${c.label} reset pressed — it was not tripped.`); return; }
+    if (c.heat > 0.6) { this.say(`${c.label} won't reset yet — the bimetal is still hot. Wait a few seconds and try again.`); return; }
+    c.tripped = false; c.heat = Math.min(c.heat, 0.3);
+    this.addLog(`${c.label} overload reset`);
+    this.say(`${c.label} overload relay reset. The trip flag is back to normal.`);
+  },
+  violation(msg) {
+    this.stats.safety.push(msg);
+    this.say(`<span class="danger-txt">⚡ SAFETY VIOLATION: ${msg}.</span> In real life this is how electricians get hurt. Turn the disconnect OFF, apply your lock & tag, and verify zero energy first.`);
+    this.addLog('⚠ ' + msg, 'bad');
+    const s = $('#scene-wrap'); s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
+  },
+  doWork(label, fn) {
+    if (!this.isLocked()) this.violation(`${label.replace(/^[^\w]+/, '')} — work done without lockout/tagout`);
+    else if (this.stats.zeroPending) { this.stats.safety.push('Did not verify absence of voltage after LOTO'); this.say('⚠ You locked out but didn\'t verify zero energy with your meter before starting work (−50).'); this.stats.zeroPending = false; }
+    fn();
+    this.stats.lastRepair = this.sim.t;
+    this.stats.verified = false;
+    this.stats.repairs++;
+    this.addLog('🔧 ' + label.replace(/<[^>]+>/g, ''), 'work');
+  },
+  replace(c) {
+    const T = TYPES[c.type];
+    this.doWork(`Replaced ${c.label || c.legend} ${T.part}`, () => {
+      const needed = hasFault(c);
+      this.stats.parts.push({ name: `${c.label || c.legend} ${T.part}`, cost: T.cost, needed });
+      c.f = {};
+      if (c.type === 'overload') { c.tripped = false; c.heat = 0; }
+      this.say(`You installed a new ${T.part} for ${c.label || c.legend}. ($${T.cost})`);
+    });
+  },
+  hint() {
+    const i = this.hintsShown.length;
+    if (i >= this.sc.hints.length) return;
+    this.hintsShown.push(i);
+    this.stats.hints++;
+    const d = document.createElement('div');
+    d.className = 'hint';
+    d.innerHTML = `<b>Hint ${i + 1}:</b> ${this.sc.hints[i]}`;
+    $('#hints').appendChild(d);
+    const left = this.sc.hints.length - this.hintsShown.length;
+    $('#btn-hint').textContent = left ? `💡 Hint (−${this.level.hintCost} pts) · ${left} left` : 'No more hints';
+    $('#btn-hint').disabled = !left;
+  },
+  toggleLive(on) {
+    this.live = on;
+    if (on && this.level.livePrints === 'penalty' && !this.stats.liveUsed) { this.stats.liveUsed = true; this.addLog('Live voltage overlay used (−100)'); }
+  },
+  showTab(t) {
+    document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    $('#tab-scene').hidden = t !== 'scene'; $('#tab-prints').hidden = t !== 'prints'; $('#tab-plc').hidden = t !== 'plc';
+  },
+
+  /* ================= Log / notes ================= */
+  elapsed() { return (performance.now() - this.stats.t0) / 1000; },
+  addLog(html, cls) {
+    const d = document.createElement('div');
+    d.className = 'log-e ' + (cls || '');
+    d.innerHTML = `<span class="lt">${fmtTime(this.elapsed())}</span> ${html}`;
+    const L = $('#log');
+    L.prepend(d);
+    while (L.children.length > 120) L.lastChild.remove();
+  },
+  say(html) {
+    const n = $('#note');
+    n.innerHTML = html;
+    n.classList.remove('pulse'); void n.offsetWidth; n.classList.add('pulse');
+  },
+
+  /* ================= Loop ================= */
+  tick() {
+    if (this.done) return;
+    const s = this.sim;
+    s.step(0.1);
+    for (const e of s.events) this.addLog('⚙ ' + e, 'event');
+    s.events = [];
+    // verification tracking
+    const mtr = s.c[this.def.motor];
+    const startHeld = this.def.startPB.some(id => s.c[id].pressed);
+    if (mtr.state === 'run' && !startHeld) this.stats.runT += 0.1; else this.stats.runT = 0;
+    if (this.stats.runT >= 3 && !this.stats.verified && s.activeFaults().length === 0 && this.stats.repairs > 0) {
+      this.stats.verified = true;
+      this.addLog('✔ Machine ran normally for 3 s after your repair', 'good');
+    }
+    this.refreshScene();
+    this.updateMeter();
+    this.updateLoto();
+    $('#timer').textContent = fmtTime(this.elapsed());
+    if (!$('#tab-prints').hidden) Schematic.colorize(this.prints, s, this.live);
+    if (this.plcView && !$('#tab-plc').hidden) this.plcView.update(s.c.PLC);
+  },
+
+  /* ================= Completion & scoring ================= */
+  complete() {
+    const s = this.sim;
+    const fixed = s.activeFaults().length === 0;
+    const proceed = () => {
+      this.done = true;
+      this.stop();
+      const st = this.stats;
+      const items = [];
+      let score = 1000;
+      const el_ = this.elapsed() + st.timePen;
+      const tp = Math.min(250, Math.max(0, Math.floor((el_ - 240) / 15) * 5));
+      if (tp) items.push([`Time: ${fmtTime(el_)} (over 4:00)`, -tp]);
+      score -= tp;
+      if (st.hints) { const v = st.hints * this.level.hintCost; items.push([`${st.hints} hint(s) used`, -v]); score -= v; }
+      for (const p of st.parts.filter(p => !p.needed)) { const v = 40 + Math.round(p.cost / 10); items.push([`Unnecessary part: ${p.name} ($${p.cost})`, -v]); score -= v; }
+      for (const v of st.safety) { const pen = /verify/.test(v) ? 50 : 150; items.push([`Safety: ${v}`, -pen]); score -= pen; }
+      if (st.ohmLive) { const v = Math.min(3, st.ohmLive) * 25; items.push([`Ohms on an energized circuit ×${st.ohmLive}`, -v]); score -= v; }
+      if (st.liveUsed) { items.push(['Used live-voltage overlay', -100]); score -= 100; }
+      const ds = this.ds();
+      if (fixed && !st.verified) { items.push(['Did not verify the machine runs after the repair', -100]); score -= 100; }
+      if (fixed && ds.locked) { items.push(['Left your lock on the disconnect!', -50]); score -= 50; }
+      if (!fixed) score = 0;
+      score = Math.max(0, score);
+      const stars = !fixed ? 0 : score >= 850 ? 3 : score >= 600 ? 2 : 1;
+      if (fixed) {
+        const best = store.get('best', {});
+        if (!best[this.sc.id] || best[this.sc.id].score < score) { best[this.sc.id] = { score, stars }; store.set('best', best); }
+      }
+      const partsCost = st.parts.reduce((a, p) => a + p.cost, 0);
+      $('#modal').innerHTML = `<div class="modal-card">
+        <h2>${fixed ? '✅ Work order complete' : '❌ Fault not repaired'}</h2>
+        <div class="stars">${fixed ? '★'.repeat(stars) + '<span class="dim">' + '★'.repeat(3 - stars) + '</span>' : ''}</div>
+        <div class="score">${score} <small>pts</small></div>
+        <h3>${this.sc.title}</h3>
+        <p class="explain">${this.sc.explain}</p>
+        <table class="pen">${items.length ? items.map(([t, v]) => `<tr><td>${t}</td><td>${v}</td></tr>`).join('') : '<tr><td>Clean job — no deductions!</td><td></td></tr>'}</table>
+        <p class="small">Time ${fmtTime(el_)} · Parts used $${partsCost} · Readings taken ${document.querySelectorAll('.log-e.reading').length}</p>
+        ${!fixed ? '<p class="small">The fault is still present. Read the explanation above, then try again.</p>' : ''}
+        <div class="modal-btns"><button class="btn" id="m-retry">Retry this scenario</button><button class="btn primary" id="m-menu">Back to scenarios</button></div></div>`;
+      $('#modal').style.display = 'flex';
+      $('#m-retry').onclick = () => { $('#modal').style.display = 'none'; this.start(this.sc.id, this.random); };
+      $('#m-menu').onclick = () => { $('#modal').style.display = 'none'; this.showMenu(); };
+    };
+    if (!fixed) {
+      $('#modal').innerHTML = `<div class="modal-card"><h2>Close out the work order?</h2><p>If the machine isn't actually fixed, you'll get 0 points and see the answer. Did you test-run it?</p>
+        <div class="modal-btns"><button class="btn" id="m-cancel">Keep troubleshooting</button><button class="btn danger" id="m-go">Close it out anyway</button></div></div>`;
+      $('#modal').style.display = 'flex';
+      $('#m-cancel').onclick = () => { $('#modal').style.display = 'none'; };
+      $('#m-go').onclick = () => proceed();
+    } else proceed();
+  },
+
+  showHelp() {
+    $('#modal').innerHTML = `<div class="modal-card help"><h2>How to troubleshoot</h2>
+      <ol>
+        <li><b>Read the work order</b> and reproduce the problem: press START/STOP on the operator station (press and hold works like a real button).</li>
+        <li><b>Open the Prints tab.</b> Follow the circuit on the schematic. Wire numbers on the print match the ferrule tags on the wires in the panel.</li>
+        <li><b>Multimeter (M):</b> choose V~, V⎓ or Ω, then click two terminals. Red probe first, black second. Walk the circuit and find where voltage stops.</li>
+        <li><b>Clamp meter (C):</b> click a motor power conductor to read amps — great for single-phasing and stalls.</li>
+        <li><b>Hand (H):</b> click a component to inspect, reset or replace it; click a terminal to tug-test or re-terminate.</li>
+        <li><b>Lockout/Tagout:</b> before replacing parts or touching wiring, click the disconnect → turn OFF → apply lock. Then verify zero voltage with the meter. Line-side terminals stay live!</li>
+        <li><b>Fix, remove your lock, test-run</b> the machine, then <b>Complete work order</b>.</li>
+      </ol>
+      <p class="small">Scoring: start at 1000. Deductions for time over 4 minutes, hints, unnecessary parts ("parts cannon"), safety violations and not verifying your repair. Drag to pan, scroll to zoom.</p>
+      <div class="modal-btns"><button class="btn primary" id="m-ok">Got it</button></div></div>`;
+    $('#modal').style.display = 'flex';
+    $('#m-ok').onclick = () => { $('#modal').style.display = 'none'; };
+  },
+};
+
+window.addEventListener('DOMContentLoaded', () => App.init());

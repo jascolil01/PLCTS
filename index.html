@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controls Troubleshooting Simulator</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="menu-screen">
+  <header class="hero">
+    <div class="hero-in">
+      <h1>⚡ Controls Troubleshooting Simulator</h1>
+      <p>Walk up to a broken machine, read the prints, grab your meter and find the fault. Every reading comes from a real circuit simulation — 480 V three-phase power, a 120 V control transformer, hard-wired relay logic and a 24 VDC PLC.</p>
+      <div class="hero-feat">
+        <span>📏 Multimeter: V~ / V⎓ / Ω</span><span>🧲 Clamp-on ammeter</span><span>🔒 Lockout / tagout</span><span>📐 Live schematics</span><span>💻 PLC online view</span>
+      </div>
+    </div>
+  </header>
+  <main class="menu-main">
+    <h2>Choose a difficulty</h2>
+    <div id="levels"></div>
+    <section class="howto">
+      <h2>How it works</h2>
+      <div class="howto-grid">
+        <div><h4>1 · Reproduce</h4><p>Read the work order, then operate the machine yourself from the operator station. Watch the contactor, lights, motor and conveyor.</p></div>
+        <div><h4>2 · Measure</h4><p>Use the prints and wire numbers to plan your checks. Place probes on any terminal in the panel, on the door devices or at the motor.</p></div>
+        <div><h4>3 · Isolate safely</h4><p>Lock out the disconnect before replacing parts or touching wiring, and prove zero energy. The line side of the disconnect is always hot.</p></div>
+        <div><h4>4 · Repair &amp; verify</h4><p>Fix the root cause — without shotgunning parts — remove your lock, test-run and close the work order to get scored.</p></div>
+      </div>
+    </section>
+    <footer class="foot">Training simulation only. Always follow NFPA 70E / your site's electrical safety program on real equipment.</footer>
+  </main>
+</div>
+
+<div id="game" hidden>
+  <header class="topbar">
+    <button class="btn small" id="btn-exit">☰ Scenarios</button>
+    <div id="sc-title"></div>
+    <div class="spacer"></div>
+    <div id="loto" class="loto"></div>
+    <div class="clock">⏱ <span id="timer">0:00</span></div>
+    <button class="btn small" id="btn-help">? Help</button>
+  </header>
+  <div class="layout">
+    <section class="view">
+      <nav class="tabs">
+        <button data-tab="scene" class="active">🏭 Machine &amp; panel</button>
+        <button data-tab="prints">📐 Prints</button>
+        <button data-tab="plc">💻 PLC laptop</button>
+      </nav>
+      <div id="tab-scene" class="tab">
+        <div id="scene-wrap"></div>
+        <div class="zoom"><button id="zoom-in" title="Zoom in">＋</button><button id="zoom-out" title="Zoom out">－</button><button id="zoom-fit" title="Fit">⤢</button></div>
+      </div>
+      <div id="tab-prints" class="tab" hidden>
+        <div class="print-bar">
+          <label id="live-wrap"><input type="checkbox" id="live-toggle"> <span id="live-label">Live voltage overlay</span>
+            <span class="legend"><i class="l480"></i>480/277 V <i class="l120"></i>120 V <i class="l24"></i>24 VDC</span></label>
+          <span class="small">Use the prints to plan your measurements. Wire numbers match the ferrule tags in the panel.</span>
+        </div>
+        <div class="print-wrap"><svg id="print-svg"></svg></div>
+      </div>
+      <div id="tab-plc" class="tab" hidden><div id="plc-view"></div></div>
+    </section>
+    <aside class="side">
+      <div class="card wo">
+        <div class="card-h">📋 Work order</div>
+        <div id="wo-text"></div>
+        <div id="hints"></div>
+        <button class="btn small" id="btn-hint">💡 Hint</button>
+      </div>
+      <div class="card">
+        <div class="seg">
+          <button data-tool="hand">✋ Hand</button>
+          <button data-tool="meter">📏 Multimeter</button>
+          <button data-tool="clamp">🧲 Clamp</button>
+        </div>
+        <div id="tool-help" class="small"></div>
+      </div>
+      <div class="meters">
+        <div class="dmm">
+          <div id="lcd" class="lcd"><span id="beep" class="beep">•)))</span><span id="lcd-val">- - - -</span><span id="lcd-unit">V~</span></div>
+          <div class="modes">
+            <button data-mode="VAC">V~</button><button data-mode="VDC">V⎓</button><button data-mode="OHM">Ω •)))</button>
+          </div>
+          <button id="probe-red" class="probe"></button>
+          <button id="probe-black" class="probe"></button>
+          <button id="probe-clear" class="btn tiny">Remove probes</button>
+        </div>
+        <div class="clampm">
+          <div class="clamp-jaw"></div>
+          <div class="lcd small-lcd"><span id="clamp-val">- -</span><span>A~</span></div>
+          <div id="clamp-where" class="small">not clamped</div>
+          <button id="clamp-clear" class="btn tiny">Remove</button>
+        </div>
+      </div>
+      <div class="card note-card"><div id="note"></div></div>
+      <div class="card log-card"><div class="card-h">🗒 Activity log</div><div id="log"></div></div>
+      <button class="btn primary big" id="btn-complete">✔ Complete work order</button>
+    </aside>
+  </div>
+</div>
+<div id="popup"></div>
+<div id="tooltip"></div>
+<div id="modal"></div>
+<script src="js/svg.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/components.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/machines.js"></script>
+<script src="js/scenarios.js"></script>
+<script src="js/schematics.js"></script>
+<script src="js/plcview.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
