@@ -14,6 +14,7 @@ class Sim {
     }
     this.wires = def.wires;
     this.loose = new Set();
+    this.shorts = new Set();
     this.t = 0;
     this.events = [];
     this.solve();
@@ -24,12 +25,14 @@ class Sim {
     const E = [];
     for (const c of this.list) TYPES[c.type].elements(c, E, this);
     for (const w of this.wires) if (this.wireOK(w)) E.push({ k: 'S', a: w.a, b: w.b });
+    for (const t of this.shorts) E.push({ k: 'R', a: t, b: 'GND', r: 0.05 });
     return E;
   }
   ohmElements() {
     const E = [];
     for (const c of this.list) TYPES[c.type].ohms(c, E, this);
     for (const w of this.wires) if (this.wireOK(w)) E.push({ k: 'S', a: w.a, b: w.b });
+    for (const t of this.shorts) E.push({ k: 'R', a: t, b: 'GND', r: 0.05 });
     return E;
   }
   solve() {
@@ -57,6 +60,7 @@ class Sim {
     const out = [];
     for (const c of this.list) for (const k in c.f) if (c.f[k]) out.push(c.id + ':' + k);
     for (const t of this.loose) out.push('loose:' + t);
+    for (const t of this.shorts) out.push('short:' + t);
     return out;
   }
 }

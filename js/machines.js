@@ -78,7 +78,8 @@ function buildMachineA() {
   chain(W, '6', 'TB.6b', 'PLG.X1');
   chain(W, '7', 'OL.98', 'TB.7a');
   chain(W, '7', 'TB.7b', 'PLA.X1');
-  chain(W, '0', 'CT.X2', 'M.A2', 'TB.0a');
+  chain(W, '0', 'CT.X2', 'TB.0a');
+  chain(W, '0', 'CT.X2', 'M.A2');
   chain(W, '0', 'TB.0b', 'PLW.X2', 'PLG.X2', 'PLA.X2');
   const comps = powerComps('120VAC').concat([
     { id: 'TB', type: 'tb', x: 60, y: 590, label: 'TB1 TERMINAL STRIP', blocks: ['1', '3', '4', '6', '7', '0', 'T1', 'T2', 'T3'] },

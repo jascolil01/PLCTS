@@ -222,4 +222,467 @@ const SCENARIOS = [
   },
 ];
 
+/* ===================== Additional scenarios ===================== */
+SCENARIOS.push(
+  /* ---------------- BEGINNER ---------------- */
+  {
+    id: 'b4', level: 'beginner', machine: 'A', title: 'POWER ON light out',
+    wo: 'Operator: "The conveyor runs fine, but the white POWER ON light is dark. Is the panel even on?"',
+    setup(s) { s.c.PLW.f.burned = true; },
+    hints: [
+      'The machine runs, so control power must be good. Rung 4 on the print shows the POWER ON light wired straight from wire 1 to wire 0.',
+      'Measure across the POWER ON light: X1 to X2 on the operator station.',
+      '120 V across the lamp and it stays dark = bad lamp. Lock out before replacing it.',
+    ],
+    explain: 'The POWER ON lamp module failed. There was 120 V across PLW X1–X2, but it stayed dark. The motor running told you control power was fine, so only the lamp and its two wires were in question. Full voltage across a dead load = bad load.',
+  },
+  {
+    id: 'b5', level: 'beginner', machine: 'A', title: 'Overload tripped, no amber light',
+    wo: 'Operator: "The conveyor stopped and won\'t restart. Nobody knows why — no lights except POWER ON."',
+    setup(s) { s.c.OL.tripped = true; s.c.OL.heat = 0.9; s.c.PLA.f.burned = true; },
+    hints: [
+      'Open the panel and look at each device. Does anything show a flag or indicator?',
+      'OL1 is tripped. That should have turned on the amber OVERLOAD light through OL1 97-98. Why didn\'t it?',
+      'Measure across the amber lamp X1–X2 while OL1 is tripped. Then reset OL1 (once it cools), lock out, and fix the lamp.',
+    ],
+    explain: 'Two things: OL1 had tripped (and needed a reset), and the amber OVERLOAD lamp was burned out, so the operator had no clue why the machine stopped. With OL1 tripped there was 120 V across the amber lamp but it was dark. Indicator lights are diagnostic tools — fix them, or the next person loses time too.',
+  },
+  {
+    id: 'b6', level: 'beginner', machine: 'A', title: 'Won\'t start after lunch',
+    wo: 'Operator: "Came back from lunch and the conveyor won\'t start. POWER ON light is on. I didn\'t touch anything."',
+    setup(s) { s.c.ES.pressed = true; },
+    hints: [
+      'Before grabbing your meter, look at the operator station. Inspect each device.',
+      'The E-stop is a maintained (latching) button. Is it pushed in?',
+      'Twist the E-stop to release it, then press START.',
+    ],
+    explain: 'Someone pushed the E-stop in and left it. Nothing was broken. Always check the obvious first: E-stops, selector switches, disconnects, and tripped overloads. A 10-second look saves a 30-minute troubleshooting session. (In real life, also find out WHO pushed it and why before restarting.)',
+  },
+  {
+    id: 'b7', level: 'beginner', machine: 'A', title: 'Amber light after a jam',
+    wo: 'Operator: "A box got stuck. I pulled it out myself, but now the amber OVERLOAD light is on and START does nothing."',
+    setup(s) { s.c.OL.tripped = true; s.c.OL.heat = 0.95; },
+    hints: [
+      'The amber light comes through OL1\'s 97-98 contact. Go look at OL1 in the panel.',
+      'A thermal overload has to cool before it will reset. Wait a few seconds and press its blue RESET button.',
+      'Check the conveyor is actually clear (inspect it), then test-run.',
+    ],
+    explain: 'The jam stalled the motor and OL1 tripped. The operator already cleared the jam, so all it needed was a reset once the overload cooled. A thermal overload won\'t reset right away — that cool-down protects the motor windings.',
+  },
+  {
+    id: 'b8', level: 'beginner', machine: 'A', title: 'Completely dead Monday morning',
+    wo: 'Operator: "Conveyor 1 is totally dead after the weekend shutdown. No lights at all."',
+    setup(s) { s.c.DS.on = false; },
+    hints: [
+      'Start at the source. Is the panel getting power? Look at the disconnect.',
+      'The disconnect handle is OFF (but no one\'s lock is on it).',
+      'Before turning it on, make sure no one is working on the machine. Then turn it ON and test.',
+    ],
+    explain: 'The disconnect was left OFF after the weekend shutdown. Always check the disconnect first. In real life, if there had been someone else\'s lock on it, you would NEVER remove it — find that person.',
+  },
+  {
+    id: 'b9', level: 'beginner', machine: 'A', title: 'START button feels dead',
+    wo: 'Operator: "POWER ON light is on. I press START and nothing happens at all. The button feels mushy."',
+    setup(s) { s.c.START.f.open = true; },
+    hints: [
+      'Use the live-voltage overlay on the Prints to follow rung 1 while you hold START.',
+      'Measure from START terminal 3 to ground, then START terminal 4 to ground, while holding START.',
+      '120 V on terminal 3 but 0 V on terminal 4 while pressed = the contact isn\'t closing.',
+    ],
+    explain: 'The START button\'s normally-open contact block was broken and never closed. With START held, terminal 3 (wire 3) had 120 V but terminal 4 (wire 4) had none. Replacing the pushbutton/contact block fixed it.',
+  },
+  {
+    id: 'b10', level: 'beginner', machine: 'A', title: 'Lights out after a storm',
+    wo: 'Operator: "After the thunderstorm last night nothing on Conveyor 1 lights up. The disconnect is ON."',
+    setup(s) { s.c.FU4.f.blown = true; },
+    hints: [
+      'Turn on the live-voltage overlay on the Prints and follow the 480 V down to the control transformer.',
+      'The transformer primary is fed through FU4 and FU5. Where does the color stop?',
+      'Measure FU4 line side to FU5 line side (480 V), then FU4 load side to FU5 load side. Lock out and check the fuses with the ohmmeter.',
+    ],
+    explain: 'Primary fuse FU4 was blown — a power surge can do that. With no transformer primary voltage there was no 120 V secondary, so nothing worked. The fix was a new FU4.',
+  },
+  {
+    id: 'b11', level: 'beginner', machine: 'A', title: 'New lamp, still no RUNNING light',
+    wo: 'Day shift: "RUNNING light was out so we put a brand-new lamp in. Still dark. Motor runs fine."',
+    setup(s) { s.loose.add('PLG.X1'); },
+    hints: [
+      'Start the conveyor and measure across the green lamp X1–X2. A new lamp with no voltage won\'t light.',
+      'If there\'s no voltage across the lamp, follow wire 6 back: TB1-6 (field side) → PLG X1.',
+      'Voltage at TB1-6 but not at the lamp terminal? Lock out and tug-test the lamp\'s connections.',
+    ],
+    explain: 'Wire 6 was loose at the green lamp\'s X1 terminal — probably disturbed when the lamp was swapped. With the motor running there was 120 V on TB1-6 but 0 V at PLG X1. Always tug-test connections after replacing a part.',
+  },
+  {
+    id: 'b12', level: 'beginner', machine: 'A', title: 'Two problems at once',
+    wo: 'Operator: "It jammed, I hit the E-stop and cleared the box. Now it won\'t restart and the amber light is on."',
+    setup(s) { s.c.ES.pressed = true; s.c.OL.tripped = true; s.c.OL.heat = 0.9; },
+    hints: [
+      'There may be more than one thing stopping this machine. Check every device on rung 1.',
+      'The amber light means OL1 is tripped. What about the E-stop?',
+      'Release the E-stop AND reset OL1 (after it cools), then test-run.',
+    ],
+    explain: 'Two "faults": the E-stop was still pushed in, and OL1 had tripped from the jam. Fixing only one would still leave the machine dead. When you find one problem, keep checking the whole circuit.',
+  },
+  {
+    id: 'b13', level: 'beginner', machine: 'A', title: 'STOP button won\'t pop out',
+    wo: 'Operator: "A forklift bumped the control station. Now it won\'t start. POWER ON light still works."',
+    setup(s) { s.c.STOP.f.stuck = true; },
+    hints: [
+      'Physical damage first: look carefully at each pushbutton on the operator station.',
+      'Inspect the STOP button. Is it in its normal position?',
+      'A STOP button stuck pressed holds its NC contact open. Lock out and replace it.',
+    ],
+    explain: 'The forklift bent the STOP button\'s guard ring, holding the button pressed. Its NC contact stayed open, so rung 1 was broken at wire 2/3. Replacing the damaged operator fixed it.',
+  },
+  {
+    id: 'b14', level: 'beginner', machine: 'A', title: 'Dead after station cleaning',
+    wo: 'Sanitation crew washed down the operator station last night. Now START doesn\'t do anything. POWER ON is lit.',
+    setup(s) { s.loose.add('ES.12'); },
+    hints: [
+      'Use the live overlay on rung 1 while holding START. Where does the voltage stop?',
+      'Check both terminals of the E-stop (11 and 12) and STOP terminal 1, measuring to ground.',
+      'Voltage on ES-11 but not ES-12 with the E-stop pulled out — is it the contact or the wire? Lock out and tug-test.',
+    ],
+    explain: 'Wire 2 had worked loose at E-STOP terminal 12. ES-11 had 120 V but ES-12 had none. Tug testing found the loose wire and re-terminating fixed it. (The E-stop contact itself was fine — an ohm check across 11-12 with power off reads near 0 Ω.)',
+  },
+  {
+    id: 'b15', level: 'beginner', machine: 'A', title: 'Starter won\'t pull in',
+    wo: 'Electrician: "I tidied up the wiring in the panel last night. Now the starter doesn\'t pull in. Lights work."',
+    setup(s) { s.loose.add('M.A2'); },
+    hints: [
+      'Hold START and measure across the coil A1 to A2.',
+      'If A1–A2 reads 0 V, measure A1 to ground and A2 to ground. A coil needs BOTH sides: wire 5 and wire 0.',
+      'A1 has 120 V to ground but there\'s no voltage across the coil? The neutral side is open. Tug-test A2.',
+    ],
+    explain: 'The neutral wire 0 was loose at M1-A2. A1 had 120 V to ground, but the coil had no return path, so the voltage across A1–A2 was ~0. Many people only check the "hot" side — a load needs both sides of the circuit.',
+  },
+
+  /* ---------------- INTERMEDIATE ---------------- */
+  {
+    id: 'i5', level: 'intermediate', machine: 'A', title: 'STOP doesn\'t stop it',
+    wo: 'Supervisor: "The STOP button doesn\'t stop the conveyor! We had to use the E-stop. Fix it now."',
+    setup(s) { s.c.STOP.f.welded = true; },
+    hints: [
+      'Start the conveyor and press STOP. Watch M1. Then lock out and think about which contact should have opened.',
+      'With the machine stopped and locked out, use the ohmmeter across STOP 1-2 while pressing STOP.',
+      'A NC contact that reads ~0 Ω while pressed is welded/stuck closed.',
+    ],
+    explain: 'The STOP button\'s NC contact had welded closed, so pressing STOP didn\'t break rung 1. This is a SAFETY problem — the machine can\'t be stopped normally. An ohm check across 1-2 showed near 0 Ω whether pressed or not. Replace the contact block.',
+  },
+  {
+    id: 'i6', level: 'intermediate', machine: 'A', title: 'Starts by itself',
+    wo: 'Operator: "As soon as I pull out the E-stop, the conveyor starts without me pressing START! And it restarts when I let go of STOP. I left the E-stop in."',
+    setup(s) { s.c.START.f.welded = true; s.c.ES.pressed = true; },
+    hints: [
+      'A machine starting by itself means something is completing rung 1 without the operator. What normally starts it?',
+      'Lock out and check START 3-4 with the ohmmeter, without pressing it.',
+      'A normally-open contact that reads ~0 Ω at rest is welded closed.',
+    ],
+    explain: 'The START button\'s NO contact had welded closed. Rung 1 was complete whenever the E-stop and STOP were closed, so the conveyor started on its own. Unexpected startup is one of the most dangerous faults there is.',
+  },
+  {
+    id: 'i7', level: 'intermediate', machine: 'A', title: 'No start, overload looks fine',
+    wo: 'Operator: "START does nothing. POWER ON light is on, no amber light. The overload flag looks normal."',
+    setup(s) { s.c.OL.f.ncOpen = true; },
+    hints: [
+      'Walk rung 1 with your meter while holding START: ES → STOP → START → OL1 95-96 → coil.',
+      'Measure OL1-95 and OL1-96 to ground while holding START.',
+      '120 V on 95 and 0 V on 96 with OL1 not tripped = its control contact has failed.',
+    ],
+    explain: 'OL1\'s 95-96 control contact had failed open even though the relay wasn\'t tripped (the trip flag showed normal). Wire 4 at OL1-95 had 120 V, wire 5 at OL1-96 had none. Don\'t trust indicators alone — measure. Replacing OL1 fixed it.',
+  },
+  {
+    id: 'i8', level: 'intermediate', machine: 'A', title: 'RUNNING light out, lamp is good',
+    wo: 'Day shift: "Motor runs but no green RUNNING light. We swapped the lamp with the POWER ON lamp — that lamp works fine over there."',
+    setup(s) { s.c.M.f.aux23 = true; },
+    hints: [
+      'Rung 2: wire 1 → M1 23-24 → wire 6 → green lamp. With the motor running, where is voltage missing?',
+      'Measure M1-23 and M1-24 to ground with the motor running.',
+      'M1 is pulled in, 23 has 120 V and 24 has 0 V — the aux contact isn\'t closing.',
+    ],
+    explain: 'M1\'s 23-24 auxiliary contact wasn\'t closing, so the RUNNING lamp never got power. Swapping lamps proved the lamp was good. With M1 pulled in, 23 had 120 V and 24 had 0 V. Replacing the contactor (or its aux block) fixed it.',
+  },
+  {
+    id: 'i9', level: 'intermediate', machine: 'A', title: 'START ignored, buttons test good',
+    wo: 'Tech: "START does nothing. I checked all three buttons on the bench — they\'re fine. POWER ON is lit."',
+    setup(s) { s.loose.add('TB.4b'); },
+    hints: [
+      'If the buttons are good, think about the wiring between the operator station and the panel.',
+      'Hold START. Measure START-4 to ground, then TB1-4 field side, then TB1-4 panel side.',
+      'Voltage on the door but not at the terminal strip = an open in that wire. Lock out and tug-test.',
+    ],
+    explain: 'Wire 4 was loose at TB1-4 on the field side. With START held, START-4 had 120 V but TB1-4 had none. Field wiring at terminal strips takes a beating from vibration and door movement.',
+  },
+  {
+    id: 'i10', level: 'intermediate', machine: 'A', title: 'Holds only while pressed (again)',
+    wo: 'Tech: "Conveyor only runs while you hold START. I already replaced the contactor — no change."',
+    setup(s) { s.loose.add('M.13'); },
+    hints: [
+      'The contactor is new, so suspect the seal-in WIRING: wire 3 to M1-13 and wire 4 from M1-14.',
+      'With the conveyor running (START held), measure M1-13 to ground and TB1-3 panel side to ground.',
+      '120 V at TB1-3 but 0 V at M1-13 = wire 3 isn\'t connected to the contactor. Lock out and tug-test.',
+    ],
+    explain: 'Wire 3 was loose at M1-13 — likely not torqued when the contactor was replaced. The seal-in contact closed but had no supply. "Replacing the part didn\'t fix it" should point you at the connections to that part.',
+  },
+  {
+    id: 'i11', level: 'intermediate', machine: 'A', title: 'FU6 blows on START',
+    wo: 'Tech: "FU6 blew. I put in a new one, the POWER ON light came on, then it blew again the moment I pressed START."',
+    setup(s) { s.c.FU6.f.blown = true; s.shorts.add('OL.95'); },
+    hints: [
+      'A fuse that blows on START means START connects something to a short. What gets energized when START closes?',
+      'Lock out. With the ohmmeter, measure each control wire to ground. A healthy control wire should NOT read near 0 Ω to ground.',
+      'Wire 4 reads near 0 Ω to ground. Tug-test its terminals to find the damage, then replace the wire.',
+    ],
+    explain: 'Wire 4 had chafed through its insulation where it entered the duct at OL1-95, shorting to the grounded backplate. When START closed, 120 V went straight to ground and FU6 blew. With power locked out, wire 4 read ~0 Ω to ground. Replacing fuses again would never fix it — find the short.',
+  },
+  {
+    id: 'i12', level: 'intermediate', machine: 'A', title: 'Fuse blows as the starter clunks in',
+    wo: 'Operator: "I press START, the starter clunks in, and everything goes dark. They said FU6 blew again."',
+    setup(s) { s.c.FU6.f.blown = true; s.shorts.add('M.24'); },
+    hints: [
+      'This time the fuse blows when M1 pulls in, not when START closes. Which contacts close when M1 pulls in?',
+      'M1 13-14 and 23-24 close. Lock out and ohm-test wires 4 and 6 to ground.',
+      'Wire 6 reads ~0 Ω to ground. Find the damaged spot and replace the wire.',
+    ],
+    explain: 'Wire 6 (from M1-24 to the RUNNING light) was shorted to ground at M1-24. When M1 pulled in, 23-24 connected wire 1 to the short and FU6 blew. Timing tells you which circuit is involved.',
+  },
+  {
+    id: 'i13', level: 'intermediate', machine: 'A', title: 'POWER ON out, FU6 good',
+    wo: 'Operator: "No lights on the control station, START does nothing. The tech says FU6 is fine and there\'s 120 V in the panel."',
+    setup(s) { s.loose.add('TB.1b'); },
+    hints: [
+      'Wire 1 leaves the panel through TB1-1 and goes to the operator station. Is it getting there?',
+      'Measure TB1-1 panel side and field side to ground, then E-STOP terminal 11.',
+      'Panel side live, field side dead — a bad connection at the terminal block. Lock out and tug-test.',
+    ],
+    explain: 'Wire 1 was loose at TB1-1 on the field side, so nothing on the door had power: no POWER ON light and no voltage to E-STOP/STOP/START. The panel side of the terminal block had 120 V; the field side had none.',
+  },
+  {
+    id: 'i14', level: 'intermediate', machine: 'A', title: 'Runs, but every light is out',
+    wo: 'Operator: "The conveyor starts and stops normally, but none of the lights on the station work. Not even POWER ON."',
+    setup(s) { s.loose.add('TB.0b'); },
+    hints: [
+      'All three lamps share something. What do they have in common on the print?',
+      'They all return to wire 0 through TB1-0. Measure across a lamp, then from its X1 to ground and X2 to ground.',
+      'X1 has 120 V to ground, X2 also floats near 120 V — the neutral is open. Check TB1-0 on both sides.',
+    ],
+    explain: 'The common neutral wire 0 was loose at TB1-0 on the field side. Every lamp had 120 V on X1 but no return path, so 0 V across them. The motor ran fine because M1\'s coil gets wire 0 directly in the panel. Shared conductors cause "everything on that circuit" failures.',
+  },
+  {
+    id: 'i15', level: 'intermediate', machine: 'A', title: 'Trips after 30 seconds',
+    wo: 'Operator: "Every time we start it, it runs about half a minute and then trips on overload. Belt is clear, nothing is jammed."',
+    setup(s) { s.c.OL.tripped = true; s.c.OL.heat = 0.55; s.c.OL.f.lowSetting = true; },
+    hints: [
+      'Reset OL1 and run the motor. Use the clamp meter on T1, T2 and T3. Is the motor actually overloaded?',
+      'Compare the running current to the motor nameplate FLA (inspect the motor). Then inspect OL1.',
+      'The motor draws normal current, but OL1\'s dial is set far below the nameplate FLA. Set it correctly.',
+    ],
+    explain: 'OL1\'s FLA dial was set at 2.5 A while the motor is rated 7.6 A. The motor drew a perfectly normal ~6.5 A, which looked like a big overload to the relay. The clamp meter proved the motor was healthy. Always set overloads from the motor nameplate.',
+  },
+
+  /* ---------------- ADVANCED ---------------- */
+  {
+    id: 'a6', level: 'advanced', machine: 'A', title: 'Dead, all control fuses good',
+    wo: 'Tech: "Everything is dead on the station. I pulled FU4, FU5 and FU6 and checked them — all good."',
+    setup(s) { s.c.F1.f.blown = true; },
+    hints: [
+      'Where does the control transformer get its 480 V? Follow H1 and H2 back on the print.',
+      'FU4 is fed from 2L1 — the LOAD side of power fuse F1. Measure phase-to-phase on the line and load sides of F1-F3.',
+      'L1 is present above F1 but missing below it. Lock out and check F1.',
+    ],
+    explain: 'Power fuse F1 was blown. Besides the motor, F1 feeds the control transformer primary (through FU4), so losing L1 killed the entire control circuit. Knowing where the control transformer is tapped is key. The motor would also have single-phased if control had worked.',
+  },
+  {
+    id: 'a7', level: 'advanced', machine: 'A', title: 'Hums — fuses test good',
+    wo: 'Tech: "Motor hums and trips the overload. I checked F1, F2, F3 out of circuit — all good. There\'s 480 coming in."',
+    setup(s) { s.c.DS.f.pole3 = true; },
+    hints: [
+      'Single-phasing again. Measure phase-to-phase at every stage: disconnect line side, disconnect load side, fuse load side…',
+      'Compare DS1 line side L1-L2-L3 with DS1 load side T1-T2-T3.',
+      '480 V on all three phases on the line side, but L3 missing on the load side = a bad disconnect pole.',
+    ],
+    explain: 'DS1\'s L3 blade was burned and not making contact, so the motor only got two phases. The fuses were fine. Line side had 480 V on all three phases; on the load side, 1L3 read 0 V to ground. Note: replacing a disconnect means de-energizing it from the upstream MCC — its line side is always hot!',
+  },
+  {
+    id: 'a8', level: 'advanced', machine: 'A', title: 'Three phases at the contactor',
+    wo: 'Tech: "Motor hums, won\'t turn, trips out. I have all three phases on the load side of M1 when it\'s pulled in."',
+    setup(s) { s.c.OL.f.heater1 = true; },
+    hints: [
+      'If the phases are good at M1 T1-T3, keep going: OL1 line side, OL1 load side, TB1, motor.',
+      'Measure OL1 L1 to OL1 T1 while M1 is pulled in. Across a healthy heater you should see ~0 V.',
+      'One phase missing on the OL1 load side = an open heater element. Replace OL1.',
+    ],
+    explain: 'OL1\'s phase-1 heater element was burned open. M1 delivered all three phases, but T1 was lost going through the overload, so the motor single-phased. Measuring across each heater with M1 pulled in found it.',
+  },
+  {
+    id: 'a9', level: 'advanced', machine: 'A', title: 'TB1 has three phases',
+    wo: 'Tech: "Motor hums and trips. I have 480 V phase-to-phase on all three at TB1 field side. Must be the motor."',
+    setup(s) { s.loose.add('MTR.T2'); },
+    hints: [
+      'Before condemning the motor, measure AT the motor terminal box during a start attempt.',
+      'Compare T1-T2, T2-T3 and T1-T3 at the motor terminals. Are they balanced?',
+      'Unbalanced (about 240/240/480) at the motor but balanced at TB1 = a bad connection between them. Lock out and tug-test in the terminal box.',
+    ],
+    explain: 'The T2 lead was loose in the motor terminal box. TB1 had balanced 480 V, but at the motor screws T2 floated, so readings were roughly 240/240/480. Tug-testing the motor box connection found it — no new motor needed. Measure as close to the load as possible before condemning it.',
+  },
+  {
+    id: 'a10', level: 'advanced', machine: 'A', title: 'Motor won\'t stop!',
+    wo: 'Operator: "When they turned the disconnect on, the conveyor started by itself and STOP wouldn\'t stop it. The lights went out but the motor kept running. We shut it off at the disconnect."',
+    setup(s) { s.c.DS.on = false; s.c.M.f.welded = true; },
+    hints: [
+      'STOP and E-stop de-energized the control circuit (the lights went out), but the motor kept going. What actually connects the motor to power?',
+      'Lock out and inspect M1. Then ohm-test across each main contact L1-T1, L2-T2, L3-T3.',
+      'Main contacts reading ~0 Ω with the coil de-energized = welded contacts. Replace M1.',
+    ],
+    explain: 'M1\'s main contacts were welded shut, so the motor ran whenever the disconnect was on — no control circuit could stop it. With the panel locked out, all three poles read ~0 Ω. Welded contacts usually come from opening heavy inrush current or from undersized contactors. This is why E-stop circuits on hazardous machines use redundant, monitored contactors.',
+  },
+  {
+    id: 'a11', level: 'advanced', machine: 'A', title: 'Overload trips, setting is right',
+    wo: 'Tech: "Trips on overload after half a minute or so. OL1 dial is set right at 7.6 A. Belt is clear."',
+    setup(s) { s.c.MTR.f.bearing = true; },
+    hints: [
+      'Reset OL1, start the motor and clamp all three motor leads. What\'s the current vs. nameplate FLA?',
+      'Balanced but high current on all three phases = the motor is really working too hard (mechanical) or failing.',
+      'Inspect the motor while it runs. Listen and feel.',
+    ],
+    explain: 'The motor\'s drive-end bearing was failing. Current was balanced but about 2.6× FLA on all three phases, so the overload correctly tripped after ~30 s. Balanced high current points to a mechanical load problem; unbalanced current points to an electrical one. The motor (or its bearings) needed replacing.',
+  },
+  {
+    id: 'a12', level: 'advanced', machine: 'A', title: 'No control power, every fuse good',
+    wo: 'Tech: "No control power. FU4, FU5 and FU6 all test good and there\'s 480 V at the top of FU4/FU5."',
+    setup(s) { s.c.CT.f.openPrimary = true; },
+    hints: [
+      'If the fuses are good, measure at the transformer itself: H1-H2, then X1-X2.',
+      '480 V on H1-H2 but 0 V on X1-X2 = the transformer isn\'t transforming.',
+      'Lock out and ohm-test the primary (H1-H2) and secondary (X1-X2) windings.',
+    ],
+    explain: 'The control transformer primary winding was open. H1-H2 had 480 V, but X1-X2 had 0 V. With power off, H1-H2 read OL instead of ~10 Ω. Replacing CT1 fixed it.',
+  },
+  {
+    id: 'a13', level: 'advanced', machine: 'A', title: 'Bang, then dead',
+    wo: 'Operator: "There was a loud BANG when we hit START and now everything is dead." Tech adds: "I replaced F1 and it blew again on the next start."',
+    setup(s) { s.c.F1.f.blown = true; s.c.MTR.f.gnd1 = true; },
+    hints: [
+      'A fuse that blows instantly when the contactor closes = a dead short in the load circuit. Don\'t keep replacing fuses.',
+      'Lock out. Use the ohmmeter from each motor lead (T1, T2, T3) to ground at TB1 or the motor.',
+      'A motor lead reading near 0 Ω to ground = a winding shorted to the frame. Disconnect at the motor to confirm it\'s the motor, not the cable.',
+    ],
+    explain: 'The motor\'s T1 winding had shorted to the frame. When M1 closed, L1 went straight to ground and F1 blew — killing control power too, since CT1 is fed from L1. With power locked out, every motor lead read near 0 Ω to ground (through the windings). In the field you\'d confirm with a megohmmeter. The motor had to be replaced.',
+  },
+  {
+    id: 'a14', level: 'advanced', machine: 'A', title: 'FU6 blows, wires are fine',
+    wo: 'Tech: "FU6 blows every time START is pressed. I meggered all the control wires to ground — they\'re fine."',
+    setup(s) { s.c.FU6.f.blown = true; s.c.M.f.coilShort = true; },
+    hints: [
+      'No ground fault, so the short is between conductors — or through a load that has failed.',
+      'Lock out. Ohm-test each LOAD on the circuit that START energizes.',
+      'A 120 V coil should read tens of ohms. Measure M1 A1-A2.',
+    ],
+    explain: 'M1\'s coil was shorted internally (about 0.4 Ω instead of ~46 Ω). Pressing START put a near short across the 120 V supply and FU6 blew. Wiring was fine. Know your normal resistance values: coils tens of ohms, lamps hundreds, a short ~0.',
+  },
+  {
+    id: 'a15', level: 'advanced', machine: 'A', title: 'New FU5, still dead',
+    wo: 'Tech: "No control power. FU5 checked open so I put in a new one. Still nothing!"',
+    setup(s) { s.loose.add('FU5.2'); },
+    hints: [
+      'Measure H1-H2 at the transformer terminals.',
+      'If H1-H2 is missing, measure from FU4 load side to FU5 load side, then to CT1 H1 and H2.',
+      'FU5 load side has voltage but CT1 H2 doesn\'t — wire H2 isn\'t connected. Lock out and tug-test.',
+    ],
+    explain: 'Wire H2 was loose at FU5\'s load-side terminal. The previous tech replaced the fuse but didn\'t tighten the connection. FU4-2 to FU5-2 read 480 V, but CT1 H1-H2 read 0 V. Always check connections when you replace a part.',
+  },
+
+  /* ---------------- EXPERT ---------------- */
+  {
+    id: 'e8', level: 'expert', machine: 'B', title: 'Fault light won\'t reset',
+    wo: 'Operator: "Red FAULT light is on. I press RESET and START — nothing. Overload looks fine."',
+    setup(s) { s.c.FU7.f.blown = true; },
+    hints: [
+      'Go online. Which inputs are ON? STOP (I0.1) and OL OK (I0.5) should both be ON in a healthy machine.',
+      'Several inputs are off at once. What do they have in common on the print?',
+      'They\'re all fed from wire 101 through FU7. Measure FU7 both sides to 0V.',
+    ],
+    explain: 'FU7, the input-circuit fuse, was blown. All field inputs lost their 24 V: I0.1 (STOP OK) and I0.5 (OL OK) went off, so the program latched a fault, and RESET (also on 101) couldn\'t clear it. When several inputs drop at once, look for their common supply.',
+  },
+  {
+    id: 'e9', level: 'expert', machine: 'B', title: 'New START button, still nothing',
+    wo: 'Operator: "Nothing happens when I press START. No fault light. Maintenance already replaced the START button."',
+    setup(s) { s.c.PLC.f.inDead0 = true; },
+    hints: [
+      'Go online and watch I0.0 while someone holds START.',
+      'I0.0 never turns on. Measure PLC I0 to 0V (or to M) while START is held.',
+      '24 V at the PLC input terminal but the input LED and program bit stay off = a failed PLC input channel.',
+    ],
+    explain: 'The PLC\'s I0.0 input channel had failed. With START held there was 24 V between I0 and M, but the PLC never saw it. Fix: replace the CPU/input module (or move the wire to a spare input and change the program). Measure at the PLC terminal to split "field problem" from "PLC problem".',
+  },
+  {
+    id: 'e10', level: 'expert', machine: 'B', title: 'Cartons on the floor',
+    wo: 'Operator: "Cartons are running right off the end of the conveyor onto the floor! It used to stop when a carton reached the end."',
+    setup(s) { s.loose.add('TB.123a'); },
+    hints: [
+      'Run the conveyor and watch a carton reach the end. Watch the photo-eye\'s yellow LED AND PLC input I0.3.',
+      'The sensor\'s LED turns on, but I0.3 doesn\'t. Follow wire 123 from the sensor to the PLC.',
+      'Measure PE1 BK, TB1-123 field side and panel side, and PLC I3 to 0V while a carton is blocking the beam.',
+    ],
+    explain: 'Wire 123 was loose at TB1-123 (panel side). PE1 saw the cartons (yellow LED on, 24 V on its BK wire), but the signal never reached PLC input I0.3, so the program never stopped the motor. The sensor\'s own LED is a great split point between "sensor problem" and "wiring/PLC problem".',
+  },
+  {
+    id: 'e11', level: 'expert', machine: 'B', title: 'Cartons on the floor (again)',
+    wo: 'Operator: "Cartons are running off the end. We cleaned the photo-eye lens, didn\'t help."',
+    setup(s) { s.c.PE.f.dead = true; },
+    hints: [
+      'Run the conveyor and watch PE1 as a carton passes. Check both of its LEDs.',
+      'Green (power) LED on, yellow (output) LED never comes on. Is it getting power? Measure BN to BU.',
+      '24 V on BN-BU, nothing on BK when blocked, and the lens is clean = failed sensor.',
+    ],
+    explain: 'PE1\'s output had failed. It had 24 V power (green LED on) but never switched its output (yellow LED never lit, 0 V on BK even with a carton in front). Replacing the sensor fixed it.',
+  },
+  {
+    id: 'e12', level: 'expert', machine: 'B', title: 'Green light never lights',
+    wo: 'Operator: "The conveyor runs fine but the green RUNNING light never comes on. We put in a new lamp."',
+    setup(s) { s.c.PLC.f.outDead1 = true; },
+    hints: [
+      'Go online while the conveyor runs. Is Q0.1 being turned on by the program?',
+      'Q0.1 is ON. Measure PLC Q1 to 0V, and L+ to 0V.',
+      'L+ has 24 V, Q0.1 LED is on, but Q1 terminal is 0 V = failed output channel.',
+    ],
+    explain: 'The PLC\'s Q0.1 output channel had failed. The program set Q0.1 (LED on) and L+ had 24 V, but the Q1 terminal stayed at 0 V. Because Q0.0 worked, you knew L+ and the CPU were fine — only that channel was bad.',
+  },
+  {
+    id: 'e13', level: 'expert', machine: 'B', title: 'Faults after 3 seconds (wiring)',
+    wo: 'Tech: "Green light on START, conveyor doesn\'t move, FAULT after 3 seconds. I replaced the contactor already."',
+    setup(s) { s.loose.add('M.A1'); },
+    hints: [
+      'The contactor is new. Prove the PLC output first: START, then measure Q0 to 0V right away.',
+      'Q0 has 24 V. Now measure M1 A1 to A2.',
+      '24 V at Q0 but 0 V at M1-A1 = wire 130 is open. Lock out and tug-test both ends.',
+    ],
+    explain: 'Wire 130 was loose at M1-A1 — not tightened when the contactor was replaced. The PLC output worked (24 V at Q0), but the coil got nothing. The watchdog timer faulted because M1 never gave feedback.',
+  },
+  {
+    id: 'e14', level: 'expert', machine: 'B', title: 'RESET won\'t clear the fault',
+    wo: 'Operator: "The overload tripped earlier. Maintenance reset it. But the red FAULT light stays on no matter how many times I press RESET."',
+    after(s) { s.c.PLC.tags.Fault = true; },
+    setup(s) { s.c.RESET.f.open = true; },
+    hints: [
+      'Go online and look at the Fault rung. What has to be true to unlatch it?',
+      'The Fault latch breaks when I0.2 (RESET) turns on. Watch I0.2 while pressing RESET.',
+      'I0.2 never turns on. Measure RESET terminals 3 and 4 to 0V while pressing it.',
+    ],
+    explain: 'The RESET button\'s contact block was broken, so I0.2 never turned on and the latched Fault couldn\'t be cleared. 24 V on RESET-3, 0 V on RESET-4 while pressed. Replacing the contact block and pressing RESET cleared the fault.',
+  },
+  {
+    id: 'e15', level: 'expert', machine: 'B', title: 'FU8 keeps blowing',
+    wo: 'Tech: "FU8 blew. I replaced it, pressed START, and it blew again right away. Outputs are dead."',
+    setup(s) { s.c.FU8.f.blown = true; s.shorts.add('PLG.X1'); },
+    hints: [
+      'FU8 feeds every output through the E-stop and L+. Which output turns on the instant you press START? Go online.',
+      'Run latches → Q0.1 (green light) turns on instantly; Q0.0 (motor) too. Lock out and ohm-test wires 130, 131, 132 to ground/0V.',
+      'A 24 V lamp should read a few hundred ohms. Wire 131 reads ~0. Find the damage and replace the wire.',
+    ],
+    explain: 'Wire 131 to the green RUNNING light was pinched in the operator-station door hinge and shorted to ground at PLG-X1. When Q0.1 turned on, 24 V went straight to ground and FU8 blew. Comparing each output wire\'s resistance to 0V found the one that was ~0 Ω instead of a lamp\'s ~380 Ω.',
+  },
+);
+
 if (typeof module !== 'undefined') module.exports = { SCENARIOS, LEVELS };

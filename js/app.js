@@ -62,6 +62,7 @@ const App = {
     this.sim = new Sim(this.def);
     sc.setup(this.sim);
     for (let i = 0; i < 10; i++) this.sim.step(0.1);
+    if (sc.after) { sc.after(this.sim); for (let i = 0; i < 3; i++) this.sim.step(0.1); }
     this.sim.events = [];
     this.tool = 'hand';
     this.meter = { mode: 'VAC', red: null, black: null, next: 'red' };
@@ -275,9 +276,10 @@ const App = {
     } else {
       const items = [
         { label: '✋ Tug test the wire', run: () => this.tug(id) },
-        { label: '🪛 Re-terminate & torque connection', repair: true, run: () => this.doWork('Re-terminate ' + id, () => this.reterm(id)) },
+        { label: '🪛 Re-terminate & torque connection', repair: true, run: () => this.doWork('Re-terminate ' + this.shortTerm(id), () => this.reterm(id)) },
+        { label: `✂ Replace damaged wire ${this.wireAt[id]}`, repair: true, run: () => this.doWork(`Replace wire ${this.wireAt[id]}`, () => this.rewire(id)) },
       ];
-      if (this.wireAt[id] === undefined) items.splice(0, 2, { label: 'No wire landed on this terminal', disabled: true, run: () => {} });
+      if (this.wireAt[id] === undefined) items.splice(0, 3, { label: 'No wire landed on this terminal', disabled: true, run: () => {} });
       items.push({ label: '📏 Put red probe here', run: () => { this.setTool('meter'); this.meter.next = 'red'; this.onTerm(id); } });
       items.push({ label: '📏 Put black probe here', run: () => { this.setTool('meter'); this.meter.next = 'black'; this.onTerm(id); } });
       this.popup(e, this.termLabel(id), items);
@@ -287,7 +289,8 @@ const App = {
     const safe = this.isLocked();
     if (!safe) this.violation(`Tug-tested terminal ${this.shortTerm(id)} without locking out`);
     this.stats.timePen += 10;
-    if (this.sim.loose.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire slides right out of the terminal — the screw was loose! It needs to be re-terminated.`);
+    if (this.sim.shorts.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the connection is tight, but just below the terminal the insulation is scuffed through — bare copper is rubbing on the grounded backplate!`);
+    else if (this.sim.loose.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire slides right out of the terminal — the screw was loose! It needs to be re-terminated.`);
     else this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire is tight.`);
     this.addLog(`Tug test at ${this.shortTerm(id)}`);
   },
@@ -295,6 +298,22 @@ const App = {
     const was = this.sim.loose.has(id);
     this.sim.loose.delete(id);
     this.say(was ? `You strip back the wire, re-land it in ${this.shortTerm(id)} and torque the screw. Solid connection now.` : `You re-torque ${this.shortTerm(id)}. It was already tight.`);
+  },
+  rewire(id) {
+    const n = this.wireAt[id];
+    const hit = [...this.sim.shorts].filter(t => this.wireAt[t] === n);
+    hit.forEach(t => this.sim.shorts.delete(t));
+    if (hit.length) this.say(`You pull out the damaged wire ${n}, run a new one and land it. The chafed spot is gone.`);
+    else { this.stats.timePen += 30; this.say(`You replace wire ${n}. The old one looked perfectly fine (+30 s).`); }
+  },
+  ready() {
+    const s = this.sim;
+    const why = [];
+    if (!this.ds().on) why.push('the disconnect is OFF');
+    if (s.c.OL.tripped) why.push('the overload relay is tripped');
+    if (s.c.ES.pressed) why.push('the E-stop is pushed in');
+    if (s.c.PLC && s.c.PLC.tags.Fault) why.push('the PLC fault is latched');
+    return why;
   },
   shortTerm(id) { const p = this.termPos[id]; if (!p) return id; return `${p.c.label || p.c.legend || p.c.id} ${p.c.type === 'tb' ? p.n.slice(0, -1) + (p.n.endsWith('a') ? '(panel)' : '(field)') : p.n}`; },
 
@@ -493,7 +512,7 @@ const App = {
     const mtr = s.c[this.def.motor];
     const startHeld = this.def.startPB.some(id => s.c[id].pressed);
     if (mtr.state === 'run' && !startHeld) this.stats.runT += 0.1; else this.stats.runT = 0;
-    if (this.stats.runT >= 3 && !this.stats.verified && s.activeFaults().length === 0 && this.stats.repairs > 0) {
+    if (this.stats.runT >= 3 && !this.stats.verified && s.activeFaults().length === 0) {
       this.stats.verified = true;
       this.addLog('✔ Machine ran normally for 3 s after your repair', 'good');
     }
@@ -508,7 +527,8 @@ const App = {
   /* ================= Completion & scoring ================= */
   complete() {
     const s = this.sim;
-    const fixed = s.activeFaults().length === 0;
+    const notReady = this.ready();
+    const fixed = s.activeFaults().length === 0 && notReady.length === 0;
     const proceed = () => {
       this.done = true;
       this.stop();
@@ -524,9 +544,7 @@ const App = {
       for (const v of st.safety) { const pen = /verify/.test(v) ? 50 : 150; items.push([`Safety: ${v}`, -pen]); score -= pen; }
       if (st.ohmLive) { const v = Math.min(3, st.ohmLive) * 25; items.push([`Ohms on an energized circuit ×${st.ohmLive}`, -v]); score -= v; }
       if (st.liveUsed) { items.push(['Used live-voltage overlay', -100]); score -= 100; }
-      const ds = this.ds();
       if (fixed && !st.verified) { items.push(['Did not verify the machine runs after the repair', -100]); score -= 100; }
-      if (fixed && ds.locked) { items.push(['Left your lock on the disconnect!', -50]); score -= 50; }
       if (!fixed) score = 0;
       score = Math.max(0, score);
       const stars = !fixed ? 0 : score >= 850 ? 3 : score >= 600 ? 2 : 1;
@@ -543,14 +561,14 @@ const App = {
         <p class="explain">${this.sc.explain}</p>
         <table class="pen">${items.length ? items.map(([t, v]) => `<tr><td>${t}</td><td>${v}</td></tr>`).join('') : '<tr><td>Clean job — no deductions!</td><td></td></tr>'}</table>
         <p class="small">Time ${fmtTime(el_)} · Parts used $${partsCost} · Readings taken ${document.querySelectorAll('.log-e.reading').length}</p>
-        ${!fixed ? '<p class="small">The fault is still present. Read the explanation above, then try again.</p>' : ''}
+        ${!fixed ? `<p class="small">${s.activeFaults().length ? 'The fault is still present.' : 'The fault was fixed, but the machine was not left ready to run: ' + notReady.join(', ') + '.'} Read the explanation above, then try again.</p>` : ''}
         <div class="modal-btns"><button class="btn" id="m-retry">Retry this scenario</button><button class="btn primary" id="m-menu">Back to scenarios</button></div></div>`;
       $('#modal').style.display = 'flex';
       $('#m-retry').onclick = () => { $('#modal').style.display = 'none'; this.start(this.sc.id, this.random); };
       $('#m-menu').onclick = () => { $('#modal').style.display = 'none'; this.showMenu(); };
     };
     if (!fixed) {
-      $('#modal').innerHTML = `<div class="modal-card"><h2>Close out the work order?</h2><p>If the machine isn't actually fixed, you'll get 0 points and see the answer. Did you test-run it?</p>
+      $('#modal').innerHTML = `<div class="modal-card"><h2>Close out the work order?</h2><p>The machine doesn't look ready yet${notReady.length ? ' — ' + notReady.join(', ') : ''}. If it isn't actually fixed and ready to run, you'll get 0 points and see the answer. Did you test-run it?</p>
         <div class="modal-btns"><button class="btn" id="m-cancel">Keep troubleshooting</button><button class="btn danger" id="m-go">Close it out anyway</button></div></div>`;
       $('#modal').style.display = 'flex';
       $('#m-cancel').onclick = () => { $('#modal').style.display = 'none'; };
@@ -567,7 +585,7 @@ const App = {
         <li><b>Clamp meter (C):</b> click a motor power conductor to read amps — great for single-phasing and stalls.</li>
         <li><b>Hand (H):</b> click a component to inspect, reset or replace it; click a terminal to tug-test or re-terminate.</li>
         <li><b>Lockout/Tagout:</b> before replacing parts or touching wiring, click the disconnect → turn OFF → apply lock. Then verify zero voltage with the meter. Line-side terminals stay live!</li>
-        <li><b>Fix, remove your lock, test-run</b> the machine, then <b>Complete work order</b>.</li>
+        <li><b>Fix, remove your lock, test-run</b> the machine, then <b>Complete work order</b>. Leave it ready to run: disconnect ON, overload reset, E-stop released.</li>
       </ol>
       <p class="small">Scoring: start at 1000. Deductions for time over 4 minutes, hints, unnecessary parts ("parts cannon"), safety violations and not verifying your repair. Drag to pan, scroll to zoom.</p>
       <div class="modal-btns"><button class="btn primary" id="m-ok">Got it</button></div></div>`;
