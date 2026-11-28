@@ -18,6 +18,8 @@
     </div>
   </header>
   <main class="menu-main">
+    <div id="quick" class="quick"></div>
+    <div class="home-grid"><section id="cotd" class="panel-card"></section><section id="progress" class="panel-card"></section></div>
     <h2>Choose a difficulty</h2>
     <div id="levels"></div>
     <section class="howto">
@@ -40,6 +42,7 @@
     <div class="spacer"></div>
     <div id="loto" class="loto"></div>
     <div class="clock">⏱ <span id="timer">0:00</span></div>
+    <button class="btn small" id="btn-mute" title="Sound on/off">🔊</button>
     <button class="btn small" id="btn-help">? Help</button>
   </header>
   <div class="layout">
@@ -75,6 +78,8 @@
           <button data-tool="hand">✋ Hand</button>
           <button data-tool="meter">📏 Multimeter</button>
           <button data-tool="clamp">🧲 Clamp</button>
+          <button data-tool="ncvt">🖊 Tick tester</button>
+          <button data-tool="rot">🔄 Rotation</button>
         </div>
         <div id="tool-help" class="small"></div>
       </div>
@@ -82,17 +87,28 @@
         <div class="dmm">
           <div id="lcd" class="lcd"><span id="beep" class="beep">•)))</span><span id="lcd-val">- - - -</span><span id="lcd-unit">V~</span></div>
           <div class="modes">
-            <button data-mode="VAC">V~</button><button data-mode="VDC">V⎓</button><button data-mode="OHM">Ω •)))</button>
+            <button data-mode="VAC" title="AC volts (high impedance)">V~</button><button data-mode="VDC" title="DC volts">V⎓</button><button data-mode="OHM" title="Ohms / continuity">Ω•)))</button><button data-mode="LOZ" title="Low-impedance AC volts — loads the circuit, rejects ghost voltage">LoZ</button><button data-mode="MEG" title="Insulation resistance test, 500 V DC (megohmmeter)">MΩ</button>
           </div>
           <button id="probe-red" class="probe"></button>
           <button id="probe-black" class="probe"></button>
           <button id="probe-clear" class="btn tiny">Remove probes</button>
         </div>
-        <div class="clampm">
+        <div class="clampm" id="aux-clamp">
           <div class="clamp-jaw"></div>
           <div class="lcd small-lcd"><span id="clamp-val">- -</span><span>A~</span></div>
           <div id="clamp-where" class="small">not clamped</div>
           <button id="clamp-clear" class="btn tiny">Remove</button>
+        </div>
+        <div class="ncvt" id="aux-ncvt" hidden>
+          <div class="ncvt-tip" id="ncvt-tip"></div>
+          <div class="ncvt-body">TICK<br>TESTER</div>
+          <div id="ncvt-where" class="small">touch a terminal</div>
+        </div>
+        <div class="rotm" id="aux-rot" hidden>
+          <div class="rot-lamps"><span id="rl1">1</span><span id="rl2">2</span><span id="rl3">3</span></div>
+          <div id="rot-dir" class="rot-dir">- -</div>
+          <div id="rot-where" class="small">clip L1, L2, L3</div>
+          <button id="rot-clear" class="btn tiny">Remove</button>
         </div>
       </div>
       <div class="card note-card"><div id="note"></div></div>
@@ -107,11 +123,18 @@
 <script src="js/svg.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/components.js"></script>
+<script src="js/components2.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/machines.js"></script>
 <script src="js/scenarios.js"></script>
 <script src="js/schematics.js"></script>
+<script src="js/schematics2.js"></script>
 <script src="js/plcview.js"></script>
+<script src="js/paths.js"></script>
 <script src="js/app.js"></script>
+<script src="js/app2.js"></script>
+<script src="js/library.js"></script>
+<script src="js/home.js"></script>
 </body>
 </html>
