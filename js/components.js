@@ -163,7 +163,7 @@ TYPES.contactor = {
     const v = dc ? s.vdc(P(c, 'A1'), P(c, 'A2')) : s.vac(P(c, 'A1'), P(c, 'A2'));
     let on = c.on;
     const partner = c.mech && s.c[c.mech];
-    const blocked = partner && (partner.on || partner.f.welded) && !c.f.ilk && !partner.f.ilk;
+    const blocked = c.f.mechJam || (partner && (partner.on || partner.f.welded) && !c.f.ilk && !partner.f.ilk);
     c.chatter = !dc && v > 0.6 * rated && v < 0.84 * rated && !blocked && !c.f.coilOpen;
     if (c.chatter) return false;
     if (!on && v > 0.75 * rated && !blocked) on = true;
@@ -192,7 +192,7 @@ TYPES.contactor = {
     c._ind.setAttribute('fill', on ? '#43a047' : '#9e9e9e');
     c._indT.textContent = on ? 'PULLED IN' : 'OFF';
   },
-  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.f.wrongCoil ? '480VAC (!)' : c.coil}.${c.chatter ? ' It is CHATTERING — buzzing loudly and slamming in and out.' : ''} The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.`,
+  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.f.wrongCoil ? '480VAC (!)' : c.coil}.${c.chatter ? ' It is CHATTERING — buzzing loudly and slamming in and out.' : ''} The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.mechJam ? ' The mechanical interlock lever is jammed in the "partner closed" position — this contactor physically can\'t close, and its coil hums loudly when energized.' : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.`,
   update(c, s, dt) {
     if (c.chatter) { c.chT = (c.chT || 0) - dt; if (c.chT <= 0) { c.on = !c.on; c.chT = 0.1 + Math.random() * 0.15; } }
   },
@@ -387,14 +387,16 @@ TYPES.pilot = {
 /* ---------------- 3-phase motor ---------------- */
 TYPES.motor = {
   size: () => ({ w: 180, h: 130 }),
-  terms: () => [['T1', 50, 0, 'up'], ['T2', 90, 0, 'up'], ['T3', 130, 0, 'up']],
-  init(c) { c.state = 'off'; c.I = [0, 0, 0]; c.rot = 0; c.shake = 0; c.dir = 1; c.speed = 0; },
+  terms: (c) => c.ptc ? [['T1', 40, 0, 'up'], ['T2', 72, 0, 'up'], ['T3', 104, 0, 'up'], ['P1', 136, 0, 'up'], ['P2', 166, 0, 'up']] : [['T1', 50, 0, 'up'], ['T2', 90, 0, 'up'], ['T3', 130, 0, 'up']],
+  init(c) { c.temp = 0; c.state = 'off'; c.I = [0, 0, 0]; c.rot = 0; c.shake = 0; c.dir = 1; c.speed = 0; },
   elements(c, E) {
     for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: c.f.lowV ? 12 : 35 });
     if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
     if (c.f.wet) E.push({ k: 'R', a: P(c, '_n'), b: 'GND', r: 3e5 });
+    if (c.ptc && !c.f.ptcOpen) E.push({ k: 'R', a: P(c, 'P1'), b: P(c, 'P2'), r: c.temp > 0.9 ? 4500 : 150 });
   },
   ohms(c, E) {
+    if (c.ptc && !c.f.ptcOpen) E.push({ k: 'R', a: P(c, 'P1'), b: P(c, 'P2'), r: c.temp > 0.9 ? 4500 : 150 });
     if (c.f.wet) E.push({ k: 'R', a: P(c, '_n'), b: 'GND', r: 3e5 });
     for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 1.05 + i * 0.02 });
     if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
@@ -427,6 +429,7 @@ TYPES.motor = {
   update(c, s, dt) {
     if (c.f.wet && c.state === 'run') { c.f.gnd1 = true; s.event('💥 The wet motor winding flashed over to the frame! Running a motor with failed insulation destroys it.'); }
     if (c.state === 'run') c.rot = (c.rot + dt * 900 * c.dir * (c.speed || 1)) % 360;
+    c.temp = Math.max(0, Math.min(1.2, c.temp + dt * (c.state === 'run' ? (c.f.hot ? 1 / 18 : -1 / 60) : -1 / 25)));
     c.shake = c.state === 'hum' ? (c.shake + 1) % 4 : 0;
   },
   render(c, g) {
@@ -453,6 +456,8 @@ TYPES.motor = {
     (c.state === 'run' ? 'It is running smoothly.' : c.state === 'hum' ? 'It is humming loudly and vibrating but the shaft is not turning!' : 'It is stopped.') +
     (c.state === 'run' ? ` Shaft rotation: ${c.dir > 0 ? 'clockwise (forward)' : 'COUNTER-clockwise (reverse)'}.` : '') +
     (c.f.lowV ? ' The terminal box is wired for the LOW-voltage (240 V) connection — T4-T7, T5-T8, T6-T9 are paralleled. On 480 V that\'s badly overvolting the windings, and the frame is very hot.' : ' Leads are connected for 480 V (high voltage).') +
+    (c.f.hot ? ' The fan cover is packed solid with cardboard and plastic wrap — no cooling air, and the frame is scorching.' : '') +
+    (c.ptc ? ' P1-P2 are the PTC thermistor leads (≈150 Ω cold, kΩ when overheated).' : '') +
     (c.f.wet ? ' The motor sat in floodwater last week — there is still moisture in the terminal box.' : '') +
     (c.f.bearing ? ' The drive-end bearing is growling and the motor frame is too hot to keep your hand on.' : '') +
     ' The terminal box leads are labeled T1, T2, T3.',

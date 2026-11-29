@@ -122,15 +122,15 @@ TYPES.zss = {
   ohms(c, E) { if (c.closed) E.push({ k: 'R', a: P(c, '1'), b: P(c, '2'), r: 0.2 }); },
   settle(c, s) {
     const conv = s.c[c.conv];
-    const moving = conv && (conv.vel || 0) > 0.5 && !c.f.gap;
+    const moving = conv && (conv.vel || 0) > 0.5 && !c.f.gap && !(c.f.flaky && Math.random() < 0.06);
     const cl = !moving;
     if (cl !== c.closed) { c.closed = cl; return true; }
     return false;
   },
   render(c, g) { box(g, 56, 46, '#ff8f00'); c._led = led(g, 46, 10); txt(g, 28, 30, c.label, 'tiny-dark'); },
   refresh(c) { setLed(c._led, !c.closed, '#00e676'); },
-  inspect: (c) => `${c.label}: zero-speed switch on the TAIL pulley. Its NC contact stays closed while the pulley is NOT turning. LED ${c.closed ? 'off (no motion)' : 'ON (motion)'}.` + (c.f.gap ? ' The sensor has backed out — it\'s about 15 mm from the target wheel (spec is 3-5 mm).' : ''),
-  menu: (c, app) => [{ label: 'Re-gap the sensor to 4 mm', repair: true, run: () => { const w = c.f.gap; c.f.gap = false; app.say(w ? 'You thread the sensor back in to a 4 mm gap and lock the nut.' : 'The gap was already correct.'); } }],
+  inspect: (c) => `${c.label}: zero-speed switch on the TAIL pulley. Its NC contact stays closed while the pulley is NOT turning. LED ${c.closed ? 'off (no motion)' : 'ON (motion)'}.` + (c.f.gap ? ' The sensor has backed out — it\'s about 15 mm from the target wheel (spec is 3-5 mm).' : '') + (c.f.flaky ? ' The gap is about 7 mm — right at the edge of its range. Its LED flickers while the belt runs.' : ''),
+  menu: (c, app) => [{ label: 'Re-gap the sensor to 4 mm', repair: true, run: () => { const w = c.f.gap || c.f.flaky; c.f.gap = false; c.f.flaky = false; app.say(w ? 'You thread the sensor back in to a 4 mm gap and lock the nut.' : 'The gap was already correct.'); } }],
   part: 'zero-speed switch', cost: 260,
 };
 
@@ -280,7 +280,8 @@ TYPES.sens3 = {
     if (c.kind === 'prox') { const p = s.c[c.press]; return !!(p && p.part) && !c.f.gap; }
     // through-beam receiver: "light" = beam received
     const e = s.c[c.emitter], p = s.c[c.press];
-    return !!(e && e.pw && !e.f.misalign && !c.f.rag && !(p && p.reachT > 0));
+    const flick = e && e.f.marginal && p && p.pos > 0.1 && p.pos < 0.9 && Math.random() < 0.08;
+    return !!(e && e.pw && !e.f.misalign && !c.f.rag && !(p && p.reachT > 0) && !flick);
   },
   settle(c, s) {
     const pw = s.vdc(P(c, 'BN'), P(c, 'BU')) > 18;
@@ -328,8 +329,8 @@ TYPES.emit = {
   settle(c, s) { const pw = s.vdc(P(c, 'BN'), P(c, 'BU')) > 18 && !c.f.dead; if (pw !== c.pw) { c.pw = pw; return true; } return false; },
   render(c, g) { box(g, 46, 44, '#ffb300'); c._l = led(g, 34, 32); txt(g, 23, 18, c.label, 'tiny-dark'); },
   refresh(c) { setLed(c._l, c.pw); },
-  inspect: (c) => `${c.label}: through-beam EMITTER (2-wire: BN +24 V, BU 0 V). Power LED ${c.pw ? 'ON' : 'off'}.` + (c.f.misalign ? ' Its mounting bracket has been bumped — it\'s pointing well off the receiver.' : ''),
-  menu: (c, app) => [{ label: 'Re-align the emitter to the receiver', repair: true, run: () => { const w = c.f.misalign; c.f.misalign = false; app.say(w ? 'You re-aim the emitter until the receiver\'s output LED comes on solid, and tighten the bracket.' : 'Alignment was already good.'); } }],
+  inspect: (c) => `${c.label}: through-beam EMITTER (2-wire: BN +24 V, BU 0 V). Power LED ${c.pw ? 'ON' : 'off'}.` + (c.f.misalign ? ' Its mounting bracket has been bumped — it\'s pointing well off the receiver.' : '') + (c.f.marginal ? ' The bracket bolt is loose — the emitter shakes visibly every time the press strokes.' : ''),
+  menu: (c, app) => [{ label: 'Re-align the emitter to the receiver', repair: true, run: () => { const w = c.f.misalign || c.f.marginal; c.f.misalign = false; c.f.marginal = false; app.say(w ? 'You re-aim the emitter until the receiver\'s output LED comes on solid, and tighten the bracket.' : 'Alignment was already good.'); } }],
   part: 'emitter', cost: 70,
 };
 
@@ -341,7 +342,8 @@ TYPES.ptx = {
   elements(c, E) { if (!c.f.dead) E.push({ k: 'R', a: P(c, '+'), b: P(c, '-'), r: c.R }); },
   ohms() { },
   settle(c, s) {
-    const target = c.f.short ? 24 : (4 + 16 * Math.min(1, airPsi(s) / 150)) / 1000;
+    const psi = c.src ? (s.c[c.src] ? s.c[c.src].psi || 0 : 0) : airPsi(s);
+    const target = c.f.short ? 24 : (4 + 16 * Math.min(1, psi / 150)) / 1000;
     const R = c.f.short ? 60 : Math.max(10, 24 / target - 250);
     if (Math.abs(R - c.R) > 1) { c.R = R; return true; }
     return false;
@@ -374,31 +376,48 @@ const PLC2_TOP = ['24V', '0V', 'M', 'I0', 'I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I
 const PLC2_BOT = ['L+', 'Q0', 'Q1', 'Q2', 'Q3', 'AI0+', 'AI0-', 'RTD+', 'RTD-'];
 TYPES.plc2 = {
   size: () => ({ w: 340, h: 170 }),
-  terms: () => [...PLC2_TOP.map((n, i) => [n, 15 + i * 31, 0, 'up']), ...PLC2_BOT.map((n, i) => [n, 15 + i * 31, 170, 'down'])],
+  bot: (c) => c.bot || PLC2_BOT,
+  terms(c) { return [...PLC2_TOP.map((n, i) => [n, 15 + i * 31, 0, 'up']), ...this.bot(c).map((n, i) => [n, 15 + i * 31, 170, 'down'])]; },
   init(c) {
-    c.powered = false; c.inp = Array(8).fill(0); c.out = [0, 0, 0, 0]; c.tags = {}; c.timers = {}; c.ai = [0, 0]; c.chk = 0;
+    c.powered = false; c.inp = Array(8).fill(0); c.out = [0, 0, 0, 0]; c.tags = {}; c.timers = {}; c.ai = [0, 0, 0]; c.chk = 0;
     c.cfg = Object.assign({ ai0lo: 0, ai0hi: 150, ai1type: 'PT100' }, c.cfg || {});
+    if (this.bot(c).includes('TC+') && !c.cfg.tcType) c.cfg.tcType = 'J';
+    if (this.bot(c).includes('AI1+')) { c.cfg.ai1lo = c.cfg.ai1lo ?? 0; c.cfg.ai1hi = c.cfg.ai1hi ?? 150; delete c.cfg.ai1type; }
     c.base = Object.assign({}, c.cfg);
   },
   elements(c, E) {
     E.push({ k: 'R', a: P(c, '24V'), b: P(c, '0V'), r: 200 });
     for (let i = 0; i < 8; i++) if (!c.f['inDead' + i]) E.push({ k: 'R', a: P(c, 'I' + i), b: P(c, 'M'), r: 4700 });
     E.push({ k: 'R', a: P(c, 'AI0+'), b: P(c, 'AI0-'), r: 250 });
+    if (this.bot(c).includes('AI1+')) E.push({ k: 'R', a: P(c, 'AI1+'), b: P(c, 'AI1-'), r: 250 });
     for (let i = 0; i < 4; i++) if (c.powered && c.out[i] && !c.f['outDead' + i]) E.push({ k: 'S', a: P(c, 'L+'), b: P(c, 'Q' + i) });
   },
   ohms(c, E) {
     E.push({ k: 'R', a: P(c, '24V'), b: P(c, '0V'), r: 2200 });
     for (let i = 0; i < 8; i++) E.push({ k: 'R', a: P(c, 'I' + i), b: P(c, 'M'), r: 4700 });
     E.push({ k: 'R', a: P(c, 'AI0+'), b: P(c, 'AI0-'), r: 250 });
+    if (this.bot(c).includes('AI1+')) E.push({ k: 'R', a: P(c, 'AI1+'), b: P(c, 'AI1-'), r: 250 });
   },
   readAnalog(c, s) {
     const mA = Math.max(0, s.vdc(P(c, 'AI0+'), P(c, 'AI0-'))) / 250 * 1000;
     c.mA = mA;
     c.ai[0] = c.cfg.ai0lo + (mA - 4) / 16 * (c.cfg.ai0hi - c.cfg.ai0lo);
-    const R = s.ohms(P(c, 'RTD+'), P(c, 'RTD-'));
-    c.rtdR = R;
-    const r0 = c.cfg.ai1type === 'PT1000' ? 1000 : 100;
-    c.ai[1] = !isFinite(R) || R > 5000 ? 850 : (R / r0 - 1) / 0.00385;
+    if (this.bot(c).includes('AI1+')) {
+      const m1 = Math.max(0, s.vdc(P(c, 'AI1+'), P(c, 'AI1-'))) / 250 * 1000;
+      c.mA1 = m1;
+      c.ai[1] = c.cfg.ai1lo + (m1 - 4) / 16 * (c.cfg.ai1hi - c.cfg.ai1lo);
+    } else {
+      const R = s.ohms(P(c, 'RTD+'), P(c, 'RTD-'));
+      c.rtdR = R;
+      const r0 = c.cfg.ai1type === 'PT1000' ? 1000 : 100;
+      c.ai[1] = !isFinite(R) || R > 5000 ? 850 : (R / r0 - 1) / 0.00385;
+    }
+    if (this.bot(c).includes('TC+')) {
+      const open = !isFinite(s.ohms(P(c, 'TC+'), P(c, 'TC-')));
+      const mV = s.vdc(P(c, 'TC+'), P(c, 'TC-')) * 1000;
+      c.tcmV = mV;
+      c.ai[2] = open ? 1370 : mV / (c.cfg.tcType === 'K' ? 0.041 : 0.0517) + 25;
+    }
   },
   settle(c, s) {
     const pw = s.vdc(P(c, '24V'), P(c, '0V')) > 19;
@@ -406,7 +425,7 @@ TYPES.plc2 = {
     if (!pw) { c.tags = {}; c.timers = {}; }
     else {
       inp.forEach((v, i) => c.tags['I0.' + i] = !!v);
-      c.tags.AI0 = c.ai[0]; c.tags.AI1 = c.ai[1];
+      c.tags.AI0 = c.ai[0]; c.tags.AI1 = c.ai[1]; c.tags.AI2 = c.ai[2];
       PLCLogic.scan(c.program, c.tags, c.timers);
     }
     const out = [0, 1, 2, 3].map(i => (pw && c.tags['Q0.' + i]) ? 1 : 0);
@@ -439,9 +458,9 @@ TYPES.plc2 = {
     c._run.setAttribute('fill', c.powered ? '#00e676' : '#1b5e20');
     c._in.forEach((r, i) => r.setAttribute('fill', c.inp[i] ? '#76ff03' : '#33691e'));
     c._out.forEach((r, i) => r.setAttribute('fill', c.powered && c.tags['Q0.' + i] ? '#76ff03' : '#33691e'));
-    c._ai.textContent = c.powered ? `AI0 ${c.ai[0].toFixed(0)} psi · AI1 ${c.ai[1].toFixed(0)} °C` : '';
+    c._ai.textContent = c.powered ? (c.aiText ? c.aiText(c) : `AI0 ${c.ai[0].toFixed(0)} · AI1 ${c.ai[1].toFixed(0)}` + (this.bot(c).includes('TC+') ? ` · TC ${c.ai[2].toFixed(0)}` : '')) : '';
   },
-  inspect: (c) => c.powered ? `${c.label}: RUN. Inputs ON: ${c.inp.map((v, i) => v ? 'I0.' + i : null).filter(Boolean).join(', ') || 'none'}. Outputs ON: ${[0, 1, 2, 3].filter(i => c.tags['Q0.' + i]).map(i => 'Q0.' + i).join(', ') || 'none'}. AI0 (air) = ${c.ai[0].toFixed(1)} psi (${(c.mA || 0).toFixed(1)} mA). AI1 (platen RTD) = ${c.ai[1].toFixed(0)} °C. Analog setup: AI0 range ${c.cfg.ai0lo}-${c.cfg.ai0hi} psi, AI1 sensor type ${c.cfg.ai1type}.`
+  inspect: (c) => c.powered ? `${c.label}: RUN. Inputs ON: ${c.inp.map((v, i) => v ? 'I0.' + i : null).filter(Boolean).join(', ') || 'none'}. Outputs ON: ${[0, 1, 2, 3].filter(i => c.tags['Q0.' + i]).map(i => 'Q0.' + i).join(', ') || 'none'}. AI0 = ${c.ai[0].toFixed(1)} (${(c.mA || 0).toFixed(1)} mA). AI1 = ${c.ai[1].toFixed(1)}${c.mA1 !== undefined ? ` (${c.mA1.toFixed(1)} mA)` : ' °C (RTD)'}.${c.cfg.tcType ? ` TC = ${c.ai[2].toFixed(0)} °C (${(c.tcmV || 0).toFixed(2)} mV, type ${c.cfg.tcType}).` : ''} Online view shows the analog setup.`
     : `${c.label}: all LEDs OFF — no power.`,
   menu: (c, app) => [{ label: 'Go online with laptop (program, I/O, analog setup)', run: () => app.showTab('plc') }],
   part: 'PLC CPU', cost: 1100,

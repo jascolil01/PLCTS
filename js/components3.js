@@ -57,6 +57,8 @@ TYPES.lcurtain = {
   ohms(c, E) { E.push({ k: 'R', a: P(c, 'BN'), b: P(c, 'BU'), r: 9000 }); },
   settle(c, s) {
     const pw = s.vdc(P(c, 'BN'), P(c, 'BU')) > 18;
+    const conv = s.c.CONV;
+    if (c.f.marginal && conv && conv.vel > 0.5 && Math.random() < 0.02) c.reachT = 0.3;
     const clear = pw && !c.f.dirty && c.reachT <= 0;
     const ch = pw !== c.pw || clear !== c.clear;
     c.pw = pw; c.clear = clear;
@@ -91,9 +93,11 @@ TYPES.lcurtain = {
     c._dirt.setAttribute('visibility', c.f.dirty ? 'visible' : 'hidden');
   },
   inspect: (c) => `${c.label}: Type 4 safety light curtain. Receiver status LED: ${!c.pw ? 'OFF (no power)' : c.lockout ? 'flashing YELLOW — LOCKOUT (cross-fault on the outputs)' : c.clear ? 'GREEN (beams clear, OSSDs on)' : 'RED (beam interrupted)'}. ` +
-    'BN = +24 V, BU = 0 V, OSSD1/OSSD2 = the two PNP safety outputs (24 V when clear).' + (c.f.dirty ? ' The receiver window is coated in oily film and dust.' : ''),
+    'BN = +24 V, BU = 0 V, OSSD1/OSSD2 = the two PNP safety outputs (24 V when clear).' + (c.f.dirty ? ' The receiver window is coated in oily film and dust.' : '') +
+    (c.f.marginal ? ' The alignment LEDs show only 1 of 4 bars of signal margin — the receiver bracket is loose and shakes when the conveyor runs.' : ' Alignment: 4 of 4 bars.'),
   menu: (c, app) => [
     { label: '✋ Reach through the light curtain', run: () => { c.reachT = 2; app.addLog('Reached through the light curtain'); } },
+    { label: 'Re-align & tighten the curtain brackets', repair: true, run: () => { const w = c.f.marginal; c.f.marginal = false; app.say(w ? 'You re-align emitter and receiver to full signal margin and tighten the brackets.' : 'Alignment was already at full margin.'); } },
     { label: 'Clean receiver & emitter windows', repair: true, run: () => { const was = c.f.dirty; c.f.dirty = false; app.say(was ? 'You clean an oily film off the receiver window. The beams line up again.' : 'The windows were already clean.'); } }],
   part: 'light curtain receiver', cost: 680,
 };

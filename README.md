@@ -42,12 +42,16 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## Difficulty levels
 
-- **Beginner** (15 scenarios) – single obvious faults, live-voltage print overlay, cheap hints
-- **Intermediate** (15) – control circuit faults (contacts, seal-in, loose wiring)
-- **Advanced** (15) – 3-phase power, single-phasing, open windings, transformer fuses
-- **Expert** (15) – PLC-controlled conveyor: sensors, output modules, feedback faults
-- **Specialty Machines** (16) – reversing starter, lift station (H-O-A + floats), safety relay with redundant contactors, VFD conveyor
-- **Tough Calls** (6) – intermittent connections, ghost voltage, wet insulation, reversed rotation
+200 scenarios, 25 in each level:
+
+- **Beginner** – lamps, fuses, E-stops, limit switches, air supply, sensor basics; live-voltage prints and cheap hints
+- **Intermediate** – contacts, seal-in circuits, loose wiring, timers, relays, solenoid valves, pressure switches
+- **Advanced** – 3-phase power, single-phasing, hot connections, wrong taps/coils/fuses, heaters
+- **Expert** – PLC machines with prox, through-beam, reed switches, 4-20 mA transmitters and RTDs
+- **Specialty Machines** – reversing starter, lift station (H-O-A + floats), booster pump skid
+- **Safety Circuits** – light curtains, guard switches, pull-cords, safety relays, redundant contactors, Safe Torque Off
+- **VFDs** – fault codes, parameters, braking resistor, cooling, encoder, motor thermistor
+- **Tough Calls** – intermittents, ghost voltage, noise, thermocouples, wet insulation, reversed rotation
 
 Every job starts with a PPE briefing from the panel's arc flash label, and locking out walks you through a LOTO checklist. After each job you see the **expert path**: the measurements an experienced tech would take, with the real readings, compared against yours and drawable on the panel.
 
