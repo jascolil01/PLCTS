@@ -327,6 +327,7 @@ const App = {
     if (it && it.kind === 'vib') this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the screw is barely snug — the wire wiggles in the terminal. With vibration it will make and break contact!`);
     else if (it && it.kind === 'heat') this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the screw is loose and the insulation right at the terminal is discolored brown — this connection has been overheating.`);
     else if (this.sim.leaks.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> tight, but the cable jacket nearby is cracked and damp. A tug test can't measure insulation — use the megohmmeter.`);
+    else if (this.sim.bridges.some(([a, b]) => a === id || b === id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> tight, but the cable here is crushed where it passes the guard hinge — two conductors are touching through the damaged insulation!`);
     else if (this.sim.shorts.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the connection is tight, but just below the terminal the insulation is scuffed through — bare copper is rubbing on the grounded backplate!`);
     else if (this.sim.loose.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire slides right out of the terminal — the screw was loose! It needs to be re-terminated.`);
     else this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire is tight.`);
@@ -342,6 +343,9 @@ const App = {
     const n = this.wireAt[id];
     const hit = [...this.sim.shorts, ...this.sim.leaks.keys()].filter(t => this.wireAt[t] === n);
     hit.forEach(t => { this.sim.shorts.delete(t); this.sim.leaks.delete(t); });
+    const nb = this.sim.bridges.length;
+    this.sim.bridges = this.sim.bridges.filter(([a, b]) => this.wireAt[a] !== n && this.wireAt[b] !== n);
+    if (nb !== this.sim.bridges.length) hit.push('bridge');
     if (hit.length) this.say(`You pull out the damaged wire ${n}, run a new one and land it. The chafed spot is gone.`);
     else { this.stats.timePen += 30; this.say(`You replace wire ${n}. The old one looked perfectly fine (+30 s).`); }
   },
@@ -353,6 +357,7 @@ const App = {
     if (s.c.ES && s.c.ES.pressed) why.push('the E-stop is pushed in');
     if (s.c.PLC && s.c.PLC.tags.Fault) why.push('the PLC fault is latched');
     if (s.c.VFD && s.c.VFD.fault) why.push('the VFD is still faulted');
+    if (s.c.GS && !s.c.GS.door) why.push('the guard door is open');
     if (s.c.HOA && s.c.HOA.positions[s.c.HOA.pos] !== 'AUTO') why.push('the H-O-A switch is not back in AUTO');
     return why;
   },
@@ -499,7 +504,7 @@ const App = {
     this.buildScene(); this.drawProbes();
   },
   vfdKeypad(c) {
-    const P = { P0304: 'Motor rated voltage (V)', P0305: 'Motor rated current FLA (A)', P0310: 'Motor rated frequency (Hz)', P1080: 'Minimum frequency (Hz)', P1082: 'Maximum frequency (Hz)', P1120: 'Accel time (s)', P1121: 'Decel time (s)' };
+    const P = {}; for (const k in VFD_PARAMS) P[k] = VFD_PARAMS[k][0];
     $('#modal').innerHTML = `<div class="modal-card"><h2>⌨ ${c.label} keypad</h2>
       <p class="small">${c.bus ? (c.fault ? `<b style="color:#ff8a80">FAULT ${c.fault} — ${VFD_FAULTS[c.fault]}</b>` : c.run ? `RUN ${c.freq.toFixed(1)} Hz` : 'READY') : 'No power — display dark.'}</p>
       <h3>Parameters</h3><table class="pen params">${Object.keys(P).map(k => `<tr><td><b>${k}</b> ${P[k]}</td><td><input type="number" step="0.1" data-p="${k}" value="${c.params[k]}" ${c.bus ? '' : 'disabled'}></td></tr>`).join('')}</table>
@@ -519,8 +524,8 @@ const App = {
     };
   },
   setParams(c) {
-    const fla = this.sim.c.MTR.FLA;
-    c.f.paramFLA = Math.abs(c.params.P0305 - fla) > 0.3;
+    for (const k in VFD_VALID) c.f['param_' + k] = !VFD_VALID[k](c.params[k]);
+    c.f.param_P1000 = c.params.P1000 !== c.base.P1000;
     this.stats.lastRepair = this.sim.t; this.stats.verified = false; this.stats.repairs++;
   },
 

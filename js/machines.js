@@ -311,12 +311,14 @@ function buildMachineF() {
   chain(W, '311', 'POT.W', 'TB.311b'); chain(W, '311', 'TB.311a', 'VFD.AI1');
   chain(W, '312', 'VFD.COM', 'TB.312a'); chain(W, '312', 'TB.312b', 'POT.CCW', 'PLR.X2');
   chain(W, '304', 'VFD.RC', 'TB.304a'); chain(W, '304', 'TB.304b', 'PLR.X1');
+  chain(W, 'B1', 'VFD.DC+', 'BR.B1'); chain(W, 'B2', 'BR.B2', 'VFD.R');
   const comps = [
     { id: 'DS', type: 'disconnect', x: 50, y: 85, label: 'DS1 DISCONNECT' },
     { id: 'F1', type: 'fuse', x: 240, y: 95, label: 'F1', rating: '15A' },
     { id: 'F2', type: 'fuse', x: 290, y: 95, label: 'F2', rating: '15A' },
     { id: 'F3', type: 'fuse', x: 340, y: 95, label: 'F3', rating: '15A' },
-    { id: 'VFD', type: 'vfd', x: 200, y: 330, label: 'VFD1' },
+    { id: 'VFD', type: 'vfd', x: 200, y: 330, label: 'VFD1', brake: 'BR' },
+    { id: 'BR', type: 'bres', x: 470, y: 130, label: 'BR1' },
     { id: 'TB', type: 'tb', x: 60, y: 590, label: 'TB1 TERMINAL STRIP', blocks: ['300', '302', '303', '310', '311', '312', '304', 'T1', 'T2', 'T3'] },
     { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
     { id: 'MTR', type: 'motor', x: 985, y: 700, label: 'MTR1 Conveyor 4 motor', hp: 5, FLA: 7.6, load: 'CONV', vfd: true },
@@ -331,5 +333,51 @@ function buildMachineF() {
 }
 function wireColorF(n) { if (/^3\d\d$/.test(n)) return '#1565c0'; return wireColorA(n); }
 
-const MACHINES = { A: buildMachineA, B: buildMachineB, C: buildMachineC, D: buildMachineD, E: buildMachineE, F: buildMachineF };
+
+/* ===================== MACHINE G: safeguarded VFD conveyor (light curtain, guard door, STO) ===================== */
+function buildMachineG() {
+  const W = [];
+  feedAndCT(W);
+  for (const i of [1, 2, 3]) {
+    chain(W, `2L${i}`, `F${i}.2`, `VFD.L${i}`);
+    chain(W, `T${i}`, `VFD.T${i}`, `TB.T${i}a`); chain(W, `T${i}`, `TB.T${i}b`, `MTR.T${i}`);
+  }
+  chain(W, '2L1', 'F1.2', 'FU4.1'); chain(W, '2L2', 'F2.2', 'FU5.1');
+  chain(W, '1', 'FU6.2', 'PSU.L'); chain(W, '0', 'CT.X2', 'PSU.N');
+  chain(W, '100', 'PSU.+V', 'FU7.1');
+  chain(W, 'GND', 'PSU.-V', 'GND.G2');
+  chain(W, '200', 'FU7.2', 'SR.A1', 'SR.13', 'SR.23'); chain(W, '200', 'FU7.2', 'TB.200a'); chain(W, '200', 'TB.200b', 'LC.BN');
+  chain(W, '0V', 'PSU.-V', 'SR.A2', 'VFD.STOC', 'TB.0Va'); chain(W, '0V', 'TB.0Vb', 'LC.BU');
+  chain(W, '211', 'LC.OSSD1', 'GS.11'); chain(W, '212', 'GS.12', 'TB.212b', 'ES.11');
+  chain(W, '213', 'ES.12', 'TB.213b'); chain(W, '213', 'TB.213a', 'SR.S12');
+  chain(W, '221', 'LC.OSSD2', 'GS.21'); chain(W, '222', 'GS.22', 'TB.222b', 'ES.21');
+  chain(W, '223', 'ES.22', 'TB.223b'); chain(W, '223', 'TB.223a', 'SR.S22');
+  chain(W, '231', 'SR.S33', 'TB.231a'); chain(W, '231', 'TB.231b', 'RESET.3');
+  chain(W, '232', 'RESET.4', 'TB.232b'); chain(W, '232', 'TB.232a', 'SR.S34');
+  chain(W, '241', 'SR.14', 'VFD.STO1'); chain(W, '242', 'SR.24', 'VFD.STO2');
+  chain(W, '300', 'VFD.+24', 'VFD.RA'); chain(W, '300', 'VFD.+24', 'TB.300a'); chain(W, '300', 'TB.300b', 'SEL.1');
+  chain(W, '302', 'SEL.2', 'TB.302b'); chain(W, '302', 'TB.302a', 'VFD.DI1');
+  chain(W, '304', 'VFD.RC', 'TB.304a'); chain(W, '304', 'TB.304b', 'PLR.X1');
+  chain(W, '312', 'VFD.COM', 'TB.312a'); chain(W, '312', 'TB.312b', 'PLR.X2');
+  const comps = baseComps().filter(c => !['M', 'OL', 'MTR'].includes(c.id)).concat([
+    { id: 'FU7', type: 'fuse', x: 800, y: 105, label: 'FU7', rating: '3A', small: true },
+    { id: 'VFD', type: 'vfd', x: 40, y: 330, label: 'VFD2', ctrl: ['+24', 'DI1', 'DI2', 'COM', 'RA', 'RC', 'STO1', 'STO2', 'STOC'], params: { P1000: 1, P1001: 45 } },
+    { id: 'PSU', type: 'psu', x: 380, y: 330, label: 'PS1' },
+    { id: 'SR', type: 'safety', x: 540, y: 345, label: 'SR2' },
+    { id: 'TB', type: 'tb', x: 40, y: 590, label: '', blocks: ['200', '0V', '212', '213', '222', '223', '231', '232', '300', '302', '304', '312', 'T1', 'T2', 'T3'] },
+    { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
+    { id: 'MTR', type: 'motor', x: 985, y: 720, label: 'MTR1 Infeed motor', hp: 5, FLA: 7.6, load: 'CONV', vfd: true },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], t2: ['21', '22'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'SEL', type: 'sel', legend: 'OFF / RUN', positions: ['OFF', 'RUN'], pos: 1, contacts: [{ t: ['1', '2'], on: ['RUN'] }] }, door(1, 0)),
+    Object.assign({ id: 'RESET', type: 'pb', kind: 'NO', legend: 'SAFETY RESET', t: ['3', '4'], color: '#1565c0' }, door(2, 0)),
+    Object.assign({ id: 'PLR', type: 'pilot', legend: 'DRIVE FAULT', color: '#ff1744', volts: 24 }, door(0, 1)),
+    { id: 'LC', type: 'lcurtain', x: 1190, y: 600, label: 'LC1' },
+    { id: 'GS', type: 'gswitch', x: 1340, y: 596, label: 'GS1' },
+    { id: 'CONV', type: 'conveyor', x: 1180, y: 740, w: 280, label: 'Packaging infeed', motor: 'MTR' },
+  ]);
+  return { id: 'G', name: 'Packaging Cell — Light Curtain, Guard Door & STO', dwg: 'E-701', comps, wires: W, layout: LAYOUT, wireColor: wireColorG, startPB: [], motor: 'MTR', ds: 'DS', vfd: true };
+}
+function wireColorG(n) { if (/^[23]\d\d$/.test(n) || n === '100') return '#1565c0'; if (n === '0V') return '#90caf9'; return wireColorA(n); }
+
+const MACHINES = { A: buildMachineA, B: buildMachineB, C: buildMachineC, D: buildMachineD, E: buildMachineE, F: buildMachineF, G: buildMachineG };
 if (typeof module !== 'undefined') module.exports = { MACHINES, PROGRAM_B, TAGS_B };

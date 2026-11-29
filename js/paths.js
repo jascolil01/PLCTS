@@ -90,3 +90,28 @@ const EXPERT = {
   t5: [`MEG|MTR.T1|${G}|off|Wet insulation: about 0.3 MΩ — fail`],
   t6: ['ROT|TB.T1b,TB.T2b,TB.T3b||run|Panel: 1-2-3', 'ROT|MTR.T1,MTR.T2,MTR.T3||run|Motor: reversed'],
 };
+
+Object.assign(EXPERT, {
+  g1: ['INSPECT|SR||Both channels off', 'INSPECT|LC||Light curtain is green — not the curtain', `VDC|GS.11|${G}||OSSD1 voltage arrives at the guard switch`, `VDC|GS.12|${G}||…but doesn't come out with the door closed`, 'INSPECT|GS||Actuator misaligned'],
+  g2: ['INSPECT|SR||CH2 off → discrepancy FAULT', `VDC|GS.21|${G}||Channel 2 into the guard switch`, `VDC|GS.22|${G}||Nothing out with the door closed`],
+  g3: ['INSPECT|GS||Door open, switch made: bypassed'],
+  g4: ['INSPECT|LC||Receiver red with nothing in the curtain', 'VDC|LC.BN|LC.BU||Power is fine', `VDC|LC.OSSD1|${G}||Outputs are off`, 'INSPECT|LC||Dirty window'],
+  g5: ['INSPECT|SR||CH2 off', `VDC|LC.OSSD1|${G}||OSSD1 on`, `VDC|LC.OSSD2|${G}||OSSD2 dead while the curtain is green`],
+  g6: ['INSPECT|LC||No LEDs = no power', `VDC|TB.200b|${G}||24 V at TB1`, 'VDC|LC.BN|LC.BU||Nothing at the curtain', 'TUG|LC.BN||Loose +24 wire'],
+  g7: ['INSPECT|VFD||F0395 STO discrepancy', 'VDC|VFD.STO1|VFD.STOC|reset|STO1 has 24 V', 'VDC|VFD.STO2|VFD.STOC|reset|STO2 has none', `VDC|SR.24|${G}|reset|Relay output 2 is dead — replace the relay`],
+  g8: [`VDC|SR.24|${G}|reset|24 V leaves the relay`, 'VDC|VFD.STO2|VFD.STOC|reset|…not at the drive', 'TUG|VFD.STO2||Loose wire 242'],
+  g9: ['INSPECT|SR||Channels OK, no reset', `VDC|RESET.4|${G}||24 V out of RESET with it released: stuck closed`],
+  g10: ['INSPECT|LC||Flashing yellow = lockout', 'OHM|GS.12|GS.22|off|Channel 1 shorted to channel 2', 'TUG|GS.12||Crushed cable'],
+  g11: ['INSPECT|SR||CH2 off', `VDC|TB.223a|${G}||Channel 2 reaches TB1`, `VDC|SR.S22|${G}||…not the relay`, 'TUG|TB.223a||Loose wire 223'],
+  v1: ['INSPECT|VFD||F0002 on deceleration', 'OHM|BR.B1|BR.B2|off|Braking resistor open (should be ~75 Ω)'],
+  v2: ['INSPECT|VFD||F0001 overcurrent at start', `MEG|TB.T1b|${G}|off|Motor & cable insulation are fine`, 'INSPECT|VFD||P1120 accel time 0.3 s — far too short'],
+  v3: ['VDC|VFD.AI1|VFD.COM|sel:SEL=1|Speed signal reaches AI1', 'INSPECT|VFD|sel:SEL=1|Drive ignores it — P1000 = keypad'],
+  v4: ['VDC|VFD.AI1|VFD.COM|sel:SEL=1|Knob is near zero', 'INSPECT|VFD|sel:SEL=1|…but the drive runs 40 Hz: P1080 minimum'],
+  v5: ['VDC|VFD.AI1|VFD.COM|sel:SEL=1|Full 10 V reference', 'INSPECT|VFD|sel:SEL=1|…tops out at 30 Hz: P1082 maximum'],
+  v6: ['ROT|TB.T1b,TB.T2b,TB.T3b||sel:SEL=1|Drive output is reversed', 'INSPECT|VFD||P1110 direction = reverse'],
+  v7: [`MEG|TB.T1b|${G}|off|Motor & cable insulation fine`, 'OHM|MTR.T1|MTR.T2|off|Windings balanced', 'INSPECT|VFD||Parameters fine → failed output stage'],
+  v8: ['CLAMP|TB.T1a||sel:SEL=1|Motor current normal', 'INSPECT|VFD|sel:SEL=1|Cooling fan not turning'],
+  v9: ['OHM|MTR.T1|MTR.T2|off|T1-T2 open', 'OHM|MTR.T1|MTR.T3|off|T1-T3 normal → T2 winding open'],
+  v10: ['VDC|TB.303a|VFD.COM|hold:RESET|Reset signal reaches TB1', 'VDC|VFD.DI2|VFD.COM|hold:RESET|…not DI2', 'TUG|TB.303a||Loose wire 303'],
+  v11: ['INSPECT|VFD||Faulted, fault relay closed', 'VDC|TB.304b|VFD.COM||24 V on the lamp wire at TB1', 'VDC|PLR.X1|PLR.X2||Nothing across the lamp', 'TUG|PLR.X1||Loose wire 304'],
+});

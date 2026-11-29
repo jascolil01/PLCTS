@@ -324,3 +324,4 @@ body[data-tool="clamp"] .hit:hover { fill: #fbc02d55; stroke: #fbc02d; }
   #lcd-val { font-size: 28px; }
   .seg button { font-size: 12px; padding: 7px 2px; }
 }
+.big-emoji { font-size: 34px; text-anchor: middle; }

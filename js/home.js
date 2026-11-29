@@ -1,6 +1,6 @@
 'use strict';
 /* Home page (quick play, daily challenge, component of the day, progress & badges) and the guided tutorial */
-const TOPIC = (sc) => ({ beginner: 'Control circuits', intermediate: 'Control circuits', advanced: '3-phase power & motors', expert: 'PLC & sensors', tough: 'Intermittents & field tools' })[sc.level] ||
+const TOPIC = (sc) => ({ beginner: 'Control circuits', intermediate: 'Control circuits', advanced: '3-phase power & motors', expert: 'PLC & sensors', tough: 'Intermittents & field tools', safety: 'Safety circuits', vfd: 'VFDs' })[sc.level] ||
   ({ C: 'Reversing starters', D: 'Pumps & level controls', E: 'Safety circuits', F: 'VFDs' })[sc.machine] || 'Other';
 const dayKey = (d) => { d = d || new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const hashStr = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return Math.abs(h); };
@@ -16,7 +16,7 @@ const BADGES = [
   { id: 'speed', icon: '⚡', name: 'Speed demon', desc: 'Fix a fault in under 2 minutes', test: (j) => j.some(x => x.fixed && x.time < 120) },
   { id: 'saver', icon: '💲', name: 'Parts saver', desc: '10 jobs without replacing a good part', test: (j) => j.filter(x => x.fixed && !x.unneeded).length >= 10 },
   { id: 'daily5', icon: '📅', name: 'Daily regular', desc: 'Complete 5 daily challenges', test: (j) => j.filter(x => x.fixed && x.daily).length >= 5 },
-  ...['beginner', 'intermediate', 'advanced', 'expert', 'specialty', 'tough'].map(l => ({
+  ...['beginner', 'intermediate', 'advanced', 'expert', 'specialty', 'safety', 'vfd', 'tough'].map(l => ({
     id: 'lvl_' + l, icon: '🎓', name: `${LEVELS.find(x => x.id === l).name} complete`, desc: `Solve every ${LEVELS.find(x => x.id === l).name} scenario`,
     test: (j, best) => SCENARIOS.filter(s => s.level === l).every(s => best[s.id]),
   })),
