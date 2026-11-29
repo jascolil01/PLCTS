@@ -19,6 +19,7 @@ class Sim {
     this.shorts = new Set();     // bolted fault to ground at a terminal
     this.leaks = new Map();      // insulation leakage to ground: term -> ohms
     this.inter = new Map();      // intermittent connection: term -> {kind, open, heat, t, comp}
+    this.bridges = [];           // conductors shorted together: [termA, termB]
     this.ghost = false;          // capacitive coupling between conductors in the door cable
     this.swapped = false;        // two motor leads swapped
     this.t = 0;
@@ -42,6 +43,7 @@ class Sim {
     for (const w of this.wires) if (this.wireOK(w)) E.push({ k: 'S', a: w.a, b: w.b });
     for (const t of this.shorts) E.push({ k: 'R', a: t, b: 'GND', r: 0.05 });
     for (const [t, r] of this.leaks) E.push({ k: 'R', a: t, b: 'GND', r });
+    for (const [a, b] of this.bridges) E.push({ k: 'S', a, b });
   }
   elements() {
     const E = [];
@@ -108,6 +110,7 @@ class Sim {
     for (const t of this.shorts) out.push('short:' + t);
     for (const t of this.leaks.keys()) out.push('leak:' + t);
     for (const t of this.inter.keys()) out.push('intermittent:' + t);
+    for (const [a, b] of this.bridges) out.push('bridge:' + a + '-' + b);
     if (this.swapped) out.push('leads swapped');
     return out;
   }

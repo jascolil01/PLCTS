@@ -280,10 +280,64 @@ const SchematicsExtra = (function () {
     k.S('line', { x1: 740, y1: 660, x2: 740, y2: 690 }); k.T(752, 694, 'fault relay (closes on fault)', 'sts', 'start');
     k.L([[x0, 720], [960, 720]], 'VFD.RC'); k.wn(800, 720, '304'); k.tb(760, 720);
     k.lamp(973, 720, 'R', 'DRIVE FAULT'); k.L([[986, 720], [1040, 720], [1040, 580], [900, 580]], 'PLR.X2');
-    k.T(240, 620, 'COM is bonded to ground in this panel.', 'sts', 'start');
+    k.L([[200, 280], [260, 280], [260, 230], [300, 230]], 'VFD.DC+'); k.T(206, 276, 'DC+', 'sts', 'start');
+    k.L([[200, 300], [380, 300], [380, 230], [360, 230]], 'VFD.R'); k.T(206, 314, 'R', 'sts', 'start');
+    k.S('rect', { x: 300, y: 222, width: 60, height: 16, fill: 'none' }); k.S('path', { d: 'M302 230 l6 -6 l8 12 l8 -12 l8 12 l8 -12 l8 12 l8 -6', fill: 'none' });
+    k.T(330, 214, 'BR1 75 Ω braking resistor', 'sts');
+        k.T(240, 620, 'COM is bonded to ground in this panel.', 'sts', 'start');
     k.T(240, 636, 'Key parameters: P0305 motor FLA, P1082 max Hz,', 'sts', 'start');
     k.T(240, 652, 'P1120 accel time. View on the drive keypad.', 'sts', 'start');
     return k.segs;
   }
-  return { C, D, E, F };
+
+  /* ---------------- G: safeguarded VFD conveyor ---------------- */
+  function Gs(svg, kit, titleBlock) {
+    const k = kit(svg); k.svgRef = svg;
+    const W = 1200, H = 880; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    titleBlock(k, W, H, 'PACKAGING CELL — SAFETY & STO', 'E-701');
+    const X = [90, 140, 190];
+    feed(k, X);
+    X.forEach((x, i) => { k.L([[x, 200], [x, 300]], `F${i + 1}.2`); k.wnv(x, 280, `2L${i + 1}`); });
+    k.box(60, 300, 160, 90, ''); k.T(140, 336, 'VFD2', 'stitle'); k.T(140, 354, 'with Safe Torque Off', 'sts');
+    X.forEach((x, i) => k.L([[x, 390], [x, 470]], `VFD.T${i + 1}`));
+    motor(k, 510, X);
+    const c = ct(k, 360, 200, 340);
+    k.L([c.x1, [440, c.x1[1]]], 'FU6.2'); k.box(440, 300, 80, 46, 'PS1'); k.T(480, 322, '24 VDC', 'sts');
+    k.L([c.x2, [c.x2[0], 336], [440, 336]], 'CT.X2');
+    const xr = 1150;
+    k.L([[520, 310], [540, 310]], 'PSU.+V'); k.fuseH(540, 310, 'FU7', 'FU7.1', 'FU7.2');
+    k.L([[580, 310], [600, 310], [600, 640]], 'FU7.2'); k.wn(590, 300, '200');
+    k.L([[520, 336], [530, 336], [530, 860], [xr, 860], [xr, 520]], 'PSU.-V'); k.T(540, 852, '0V (bonded to ground)', 'sts', 'start');
+    // light curtain
+    k.dot(600, 360); k.L([[600, 360], [640, 360]], 'LC.BN'); k.box(640, 340, 90, 160, ''); k.T(685, 336, 'LC1 LIGHT CURTAIN', 'stb2');
+    k.T(685, 380, 'BN +24', 'sts'); k.T(685, 492, 'BU 0V', 'sts'); k.tb(620, 360);
+    k.T(720, 404, 'OSSD1', 'sts', 'end'); k.T(720, 474, 'OSSD2', 'sts', 'end');
+    rung(k, { y: 400, x0: 730, rx: 0, dot: false, items: [
+      { s: 'nc', lab: 'GS1 ch1', a: 'GS.11', b: 'GS.12', sub: '11-12', w: '212' },
+      { s: 'pbnc', lab: 'E-STOP ch1', a: 'ES.11', b: 'ES.12', sub: '11-12', w: '213', tb: 1 }], end: { x: 1020, lab: '→ SR2 S12' } });
+    k.T(745, 392, '211', 'swnt');
+    rung(k, { y: 470, x0: 730, rx: 0, dot: false, items: [
+      { s: 'nc', lab: 'GS1 ch2', a: 'GS.21', b: 'GS.22', sub: '21-22', w: '222' },
+      { s: 'pbnc', lab: 'E-STOP ch2', a: 'ES.21', b: 'ES.22', sub: '21-22', w: '223', tb: 1 }], end: { x: 1020, lab: '→ SR2 S22' } });
+    k.T(745, 462, '221', 'swnt');
+    k.L([[685, 500], [685, 530], [xr, 530]], 'LC.BU'); k.tb(685, 515);
+    // reset & outputs
+    k.T(560, 568, 'SR2', 'stb2');
+    rung(k, { y: 580, x0: 600, rx: 0, dot: false, items: [{ s: 'pbno', lab: 'SAFETY RESET', a: 'RESET.3', b: 'RESET.4', sub: '3-4', w: '232', tb: 1 }], end: { x: 1020, lab: '→ SR2 S34' } });
+    k.T(615, 572, 'S33 (231)', 'sts', 'start');
+    k.dot(600, 640);
+    rung(k, { y: 640, x0: 600, rx: 0, dot: false, items: [{ s: 'no', lab: 'SR2', a: 'SR.13', b: 'SR.14', sub: '13-14', w: '241' }], end: { x: 1020, lab: '→ VFD STO1' } });
+    k.L([[600, 640], [600, 700]], 'SR.23');
+    rung(k, { y: 700, x0: 600, rx: 0, dot: false, items: [{ s: 'no', lab: 'SR2', a: 'SR.23', b: 'SR.24', sub: '23-24', w: '242' }], end: { x: 1020, lab: '→ VFD STO2' } });
+    k.T(1080, 676, 'STOC → 0V', 'sts', 'start');
+    // drive control
+    k.T(60, 650, 'VFD2 control (+24 internal, COM bonded to ground):', 'stb2', 'start');
+    rung(k, { y: 700, x0: 80, rx: 0, dot: false, items: [{ s: 'sel', lab: 'OFF/RUN', a: 'SEL.1', b: 'SEL.2', sub: 'RUN', w: '302', tb: 1 }], end: { x: 300, lab: '→ DI1' } });
+    k.T(84, 692, '+24 (300)', 'sts', 'start'); k.L([[80, 700], [80, 700]], 'VFD.+24');
+    rung(k, { y: 770, x0: 80, rx: 0, dot: false, items: [{ s: 'no', lab: 'RA-RC', a: 'VFD.RA', b: 'VFD.RC', sub: 'fault relay', w: '304', tb: 1 }], end: { x: 300, lab: 'DRIVE FAULT ◯' } });
+    k.T(84, 762, '+24 (300)', 'sts', 'start');
+    k.T(60, 820, 'Speed: fixed P1000 = 1 (P1001 = 45 Hz). Light curtain OSSDs feed both channels through the guard switch and E-stop.', 'sts', 'start');
+    return k.segs;
+  }
+  return { C, D, E, F, G: Gs };
 })();
