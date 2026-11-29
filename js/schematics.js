@@ -233,7 +233,9 @@ const Schematic = (function () {
 
   function build(machineId, svg) {
     svg.innerHTML = '';
-    return machineId === 'A' ? buildA(svg) : buildB(svg);
+    if (machineId === 'A') return buildA(svg);
+    if (machineId === 'B') return buildB(svg);
+    return SchematicsExtra[machineId](svg, kit, titleBlock);
   }
   function colorize(segs, sim, live) {
     for (const s of segs) {

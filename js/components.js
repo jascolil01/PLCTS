@@ -128,9 +128,13 @@ TYPES.xfmr = {
 /* ---------------- Contactor ---------------- */
 TYPES.contactor = {
   size: () => ({ w: 210, h: 170 }),
-  terms: () => [
-    ['L1', 25, 0, 'up'], ['L2', 60, 0, 'up'], ['L3', 95, 0, 'up'], ['13', 130, 0, 'up'], ['23', 160, 0, 'up'], ['A1', 190, 0, 'up'],
-    ['T1', 25, 170, 'down'], ['T2', 60, 170, 'down'], ['T3', 95, 170, 'down'], ['14', 130, 170, 'down'], ['24', 160, 170, 'down'], ['A2', 190, 170, 'down']],
+  aux: (c) => c.aux || [['13', '14', 0], ['23', '24', 0]],
+  terms(c) {
+    const a = this.aux(c);
+    return [
+      ['L1', 25, 0, 'up'], ['L2', 60, 0, 'up'], ['L3', 95, 0, 'up'], [a[0][0], 130, 0, 'up'], [a[1][0], 160, 0, 'up'], ['A1', 190, 0, 'up'],
+      ['T1', 25, 170, 'down'], ['T2', 60, 170, 'down'], ['T3', 95, 170, 'down'], [a[0][1], 130, 170, 'down'], [a[1][1], 160, 170, 'down'], ['A2', 190, 170, 'down']];
+  },
   init(c) { c.on = false; },
   dc: (c) => c.coil === '24VDC',
   elements(c, E) {
@@ -139,10 +143,11 @@ TYPES.contactor = {
     this.contacts(c, E);
   },
   contacts(c, E) {
-    if (c.on || c.f.welded) {
-      for (let i = 1; i <= 3; i++) if (!c.f['pole' + i]) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
-      if (!c.f.aux13) E.push({ k: 'S', a: P(c, '13'), b: P(c, '14') });
-      if (!c.f.aux23) E.push({ k: 'S', a: P(c, '23'), b: P(c, '24') });
+    const on = c.on || c.f.welded || !!c.manual;
+    if (on) for (let i = 1; i <= 3; i++) if (!c.f['pole' + i]) E.push({ k: 'S', a: P(c, 'L' + i), b: P(c, 'T' + i) });
+    for (const [a, b, nc] of this.aux(c)) {
+      const closed = nc ? (!on || c.f.ilk) : on;
+      if (closed && !c.f['aux' + a]) E.push({ k: 'S', a: P(c, a), b: P(c, b) });
     }
   },
   ohms(c, E) {
@@ -153,7 +158,9 @@ TYPES.contactor = {
     const dc = this.dc(c), rated = dc ? 24 : 120;
     const v = dc ? s.vdc(P(c, 'A1'), P(c, 'A2')) : s.vac(P(c, 'A1'), P(c, 'A2'));
     let on = c.on;
-    if (!on && v > 0.75 * rated) on = true;
+    const partner = c.mech && s.c[c.mech];
+    const blocked = partner && (partner.on || partner.f.welded) && !c.f.ilk && !partner.f.ilk;
+    if (!on && v > 0.75 * rated && !blocked) on = true;
     else if (on && v < 0.45 * rated) on = false;
     if (c.f.coilOpen) on = false;
     if (on !== c.on) { c.on = on; return true; }
@@ -169,16 +176,19 @@ TYPES.contactor = {
     el('rect', { x: 138, y: 72, width: 48, height: 34, rx: 3, fill: '#111' }, g);
     c._ind = el('rect', { x: 142, y: 76, width: 40, height: 14, fill: '#9e9e9e' }, g);
     c._indT = txt(g, 162, 101, 'OFF', 'clbl tiny');
-    txt(g, 162, 124, '13-14  23-24 NO', 'clbl tiny');
+    txt(g, 162, 124, this.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join('  '), 'clbl tiny');
     txt(g, 162, 138, 'aux contacts', 'clbl tiny');
   },
   refresh(c) {
-    const on = c.on || c.f.welded;
+    const on = c.on || c.f.welded || c.manual;
     c._ind.setAttribute('y', on ? 88 : 76);
     c._ind.setAttribute('fill', on ? '#43a047' : '#9e9e9e');
     c._indT.textContent = on ? 'PULLED IN' : 'OFF';
   },
-  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.coil}. The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts 13-14 and 23-24 are normally open. No visible damage from the outside.`,
+  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.coil}. The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.`,
+  menu: (c, app) => [c.manual
+    ? { label: 'Release the armature', run: () => { c.manual = false; app.addLog(`${c.label} armature released`); } }
+    : { label: 'Push armature in by hand (contact test — lock out first!)', run: () => app.pushArmature(c) }],
   part: 'contactor', cost: 165,
 };
 
@@ -278,16 +288,29 @@ TYPES.gnd = {
 /* ---------------- Pushbutton (door) ---------------- */
 TYPES.pb = {
   size: () => ({ w: 120, h: 200 }),
-  terms: (c) => [[c.t[0], 35, 160, 'down'], [c.t[1], 85, 160, 'down']],
+  terms: (c) => c.t2 ? [[c.t[0], 22, 160, 'down'], [c.t[1], 46, 160, 'down'], [c.t2[0], 74, 160, 'down'], [c.t2[1], 98, 160, 'down']]
+    : [[c.t[0], 35, 160, 'down'], [c.t[1], 85, 160, 'down']],
   init(c) { c.pressed = false; },
+  closed2(c) {
+    if (c.f.open2) return false;
+    if (c.f.welded2) return true;
+    const p = c.pressed || !!c.f.stuck;
+    return c.kind === 'NC' ? !p : p;
+  },
   closed(c) {
     if (c.f.open) return false;
     if (c.f.welded) return true;
     const p = c.pressed || !!c.f.stuck;
     return c.kind === 'NC' ? !p : p;
   },
-  elements(c, E) { if (this.closed(c)) E.push({ k: 'S', a: P(c, c.t[0]), b: P(c, c.t[1]) }); },
-  ohms(c, E) { if (this.closed(c)) E.push({ k: 'R', a: P(c, c.t[0]), b: P(c, c.t[1]), r: 0.1 }); },
+  elements(c, E) {
+    if (this.closed(c)) E.push({ k: 'S', a: P(c, c.t[0]), b: P(c, c.t[1]) });
+    if (c.t2 && this.closed2(c)) E.push({ k: 'S', a: P(c, c.t2[0]), b: P(c, c.t2[1]) });
+  },
+  ohms(c, E) {
+    if (this.closed(c)) E.push({ k: 'R', a: P(c, c.t[0]), b: P(c, c.t[1]), r: 0.1 });
+    if (c.t2 && this.closed2(c)) E.push({ k: 'R', a: P(c, c.t2[0]), b: P(c, c.t2[1]), r: 0.1 });
+  },
   render(c, g, app) {
     el('rect', { x: 18, y: 8, width: 84, height: 20, rx: 2, fill: '#212121' }, g);
     txt(g, 60, 22, c.legend, 'clbl tiny');
@@ -306,14 +329,14 @@ TYPES.pb = {
     b.addEventListener('pointerup', up);
     b.addEventListener('pointerleave', up);
     el('rect', { x: 16, y: 122, width: 88, height: 46, rx: 4, fill: '#cfd8dc', stroke: '#607d8b' }, g);
-    txt(g, 60, 134, (c.kind === 'NC' ? 'NC' : 'NO') + ' contact', 'tiny-dark');
+    txt(g, 60, 134, (c.kind === 'NC' ? 'NC' : 'NO') + (c.t2 ? ' ×2 (dual channel)' : ' contact'), 'tiny-dark');
   },
   refresh(c) {
     const p = c.pressed || c.f.stuck;
     c._cap.setAttribute('transform', p ? 'scale(0.86)' : '');
     c._cap.setAttribute('filter', p ? 'brightness(0.7)' : '');
   },
-  inspect: (c) => `${c.legend} pushbutton with ${c.kind === 'NC' ? 'normally-closed' : 'normally-open'} contact block (${c.t.join('-')}). ` +
+  inspect: (c) => `${c.legend} pushbutton with ${c.kind === 'NC' ? 'normally-closed' : 'normally-open'} contact block${c.t2 ? 's' : ''} (${c.t.join('-')}${c.t2 ? ' and ' + c.t2.join('-') : ''}). ` +
     (c.f.stuck ? 'The button is STUCK IN — the guard ring is bent and is holding the button down. ' : '') + (c.estop ? `The mushroom head is currently ${c.pressed ? 'PUSHED IN (stop) — twist to release' : 'pulled out (run position)'}.` : `It is currently ${c.pressed ? 'pressed' : 'released'}.`) +
     ' The contact block looks normal from the outside.',
   menu: (c, app) => c.estop ? [{ label: c.pressed ? 'Twist to release E-stop' : 'Push E-stop', run: () => app.toggleEstop(c) }] : [],
@@ -355,12 +378,14 @@ TYPES.pilot = {
 TYPES.motor = {
   size: () => ({ w: 180, h: 130 }),
   terms: () => [['T1', 50, 0, 'up'], ['T2', 90, 0, 'up'], ['T3', 130, 0, 'up']],
-  init(c) { c.state = 'off'; c.I = [0, 0, 0]; c.rot = 0; c.shake = 0; },
+  init(c) { c.state = 'off'; c.I = [0, 0, 0]; c.rot = 0; c.shake = 0; c.dir = 1; c.speed = 0; },
   elements(c, E) {
     for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 35 });
     if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
+    if (c.f.wet) E.push({ k: 'R', a: P(c, '_n'), b: 'GND', r: 3e5 });
   },
   ohms(c, E) {
+    if (c.f.wet) E.push({ k: 'R', a: P(c, '_n'), b: 'GND', r: 3e5 });
     for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 1.05 + i * 0.02 });
     if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
   },
@@ -371,14 +396,27 @@ TYPES.motor = {
     const iph = [1, 2, 3].map((i, k) => c.f['open' + i] ? 0 : w[k] / 35);
     const live = iph.filter(x => x > 3).length;
     let st = 'off';
-    if (live === 3 && w.every(x => x > 220) && !jam) st = 'run';
-    else if (live >= 2) st = 'hum';
+    if (c.vfd) {
+      const mx = Math.max(...w), mn = Math.min(...w.map((x, k) => c.f['open' + (k + 1)] ? 0 : x));
+      if (mx > 20 && mn > 0.8 * mx && !jam) st = 'run'; else if (mx > 20) st = 'hum';
+      c.speed = st === 'run' ? Math.min(1, mx / 277) : 0;
+    } else {
+      if (live === 3 && w.every(x => x > 220) && !jam) st = 'run';
+      else if (live >= 2) st = 'hum';
+      c.speed = st === 'run' ? 1 : 0;
+    }
+    if (st === 'run') {
+      const ph = (i) => { const a = s.ac.v(P(c, 'T' + i)), n = s.ac.v(P(c, '_n')); return Math.atan2(a[1] - n[1], a[0] - n[0]); };
+      c.dir = Math.sin(ph(1) - ph(2)) >= 0 ? 1 : -1;
+    }
     c.state = st;
+    if (c.vfd && st === 'hum') { c.I = iph.map(x => x * 2); return false; }
     c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k * (c.f.bearing ? 2.65 : 1)) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
     return false;
   },
   update(c, s, dt) {
-    if (c.state === 'run') c.rot = (c.rot + dt * 900) % 360;
+    if (c.f.wet && c.state === 'run') { c.f.gnd1 = true; s.event('💥 The wet motor winding flashed over to the frame! Running a motor with failed insulation destroys it.'); }
+    if (c.state === 'run') c.rot = (c.rot + dt * 900 * c.dir * (c.speed || 1)) % 360;
     c.shake = c.state === 'hum' ? (c.shake + 1) % 4 : 0;
   },
   render(c, g) {
@@ -399,10 +437,12 @@ TYPES.motor = {
   refresh(c) {
     c._fan.setAttribute('transform', `translate(164,78) rotate(${c.rot})`);
     c._body.setAttribute('transform', c.state === 'hum' ? `translate(${[0, 1.5, 0, -1.5][c.shake]},0)` : '');
-    c._hum.textContent = c.state === 'hum' ? '♪ loud hum — not turning' : c.state === 'run' ? 'running' : '';
+    c._hum.textContent = c.state === 'hum' ? '♪ loud hum — not turning' : c.state === 'run' ? (c.dir > 0 ? 'running ⟳ forward' : 'running ⟲ REVERSE') : '';
   },
   inspect: (c) => `${c.label}: ${c.hp} HP, 480 V, 3-phase, FLA ${c.FLA} A, wye-connected. ` +
     (c.state === 'run' ? 'It is running smoothly.' : c.state === 'hum' ? 'It is humming loudly and vibrating but the shaft is not turning!' : 'It is stopped.') +
+    (c.state === 'run' ? ` Shaft rotation: ${c.dir > 0 ? 'clockwise (forward)' : 'COUNTER-clockwise (reverse)'}.` : '') +
+    (c.f.wet ? ' The motor sat in floodwater last week — there is still moisture in the terminal box.' : '') +
     (c.f.bearing ? ' The drive-end bearing is growling and the motor frame is too hot to keep your hand on.' : '') +
     ' The terminal box leads are labeled T1, T2, T3.',
   part: 'motor', cost: 950,
@@ -416,9 +456,11 @@ TYPES.conveyor = {
   elements() { }, ohms() { },
   update(c, s, dt) {
     const m = s.c[c.motor];
+    c.dir = m ? m.dir : 1;
     if (m && m.state === 'run') {
-      c.off = (c.off + dt * 60) % 40;
-      if (c.box >= 0) { c.box += dt * 0.1; if (c.box > 1.02) { c.box = 0; s.event('A carton went off the end of the conveyor'); } }
+      const v = (m.speed || 1) * (m.dir || 1);
+      c.off = (c.off + dt * 60 * v + 400) % 40;
+      if (c.box >= 0) { c.box = Math.max(0, c.box + dt * 0.1 * v); if (c.box > 1.02) { c.box = 0; s.event('A carton went off the end of the conveyor'); } }
     }
   },
   render(c, g, app) {
@@ -442,12 +484,14 @@ TYPES.conveyor = {
     el('rect', { x: -20, y: -36, width: 40, height: 36, fill: '#c8a165', stroke: '#6d4c41', 'stroke-width': 2 }, c._boxg);
     el('line', { x1: -20, y1: -24, x2: 20, y2: -24, stroke: '#6d4c41' }, c._boxg);
     txt(g, w / 2, 134, c.label, 'plbl');
+    c._arrow = txt(g, w / 2, 40, '', 'warn-txt');
   },
   refresh(c) {
     const w = c.w || 300;
     c._belt.setAttribute('stroke-dashoffset', -c.off);
     c._rollers.forEach(([r, x]) => r.setAttribute('transform', `translate(${x},78) rotate(${c.off * 9})`));
     c._jam.setAttribute('visibility', c.f.jam ? 'visible' : 'hidden');
+    c._arrow.textContent = c.dir < 0 ? '◀◀ belt running BACKWARDS' : '';
     if (c.box >= 0) { c._boxg.setAttribute('visibility', 'visible'); c._boxg.setAttribute('transform', `translate(${30 + c.box * (w - 60)},60)`); }
     else c._boxg.setAttribute('visibility', 'hidden');
   },

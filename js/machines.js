@@ -96,6 +96,7 @@ function buildMachineA() {
     id: 'A', name: 'Conveyor 1 — Hard-wired Motor Starter', dwg: 'E-101',
     comps, wires: W, layout: LAYOUT, wireColor: wireColorA,
     startPB: ['START'], motor: 'MTR', ds: 'DS',
+    ghost: { src: 'ES.11', terms: ['ES.12', 'STOP.1', 'STOP.2', 'START.3', 'START.4', 'PLG.X1', 'PLA.X1'] },
   };
 }
 
@@ -173,5 +174,162 @@ function buildMachineB() {
   };
 }
 
-const MACHINES = { A: buildMachineA, B: buildMachineB };
+
+/* ---------- shared helpers for the specialty machines ---------- */
+function feedAndCT(W) {
+  for (const i of [1, 2, 3]) chain(W, `1L${i}`, `DS.T${i}`, `F${i}.1`);
+  chain(W, '2L1', 'F1.2', 'FU4.1'); chain(W, '2L2', 'F2.2', 'FU5.1');
+  chain(W, 'H1', 'FU4.2', 'CT.H1'); chain(W, 'H2', 'FU5.2', 'CT.H2');
+  chain(W, 'X1', 'CT.X1', 'FU6.1');
+  chain(W, 'GND', 'CT.X2', 'GND.G1');
+}
+function olToMotor(W) {
+  for (const i of [1, 2, 3]) { chain(W, `T${i}`, `OL.T${i}`, `TB.T${i}a`); chain(W, `T${i}`, `TB.T${i}b`, `MTR.T${i}`); }
+}
+function baseComps() { return powerComps('120VAC').filter(c => c.id !== 'M'); }
+const door = (col, row) => ({ x: [965, 1095, 1225, 1355][col], y: [60, 300][row] });
+
+/* ===================== MACHINE C: reversing starter ===================== */
+function buildMachineC() {
+  const W = [];
+  feedAndCT(W);
+  for (const i of [1, 2, 3]) { chain(W, `2L${i}`, `F${i}.2`, `MF.L${i}`); chain(W, `2L${i}`, `F${i}.2`, `MR.L${i}`); }
+  chain(W, '3L1', 'MF.T1', 'OL.L1'); chain(W, '3L2', 'MF.T2', 'OL.L2'); chain(W, '3L3', 'MF.T3', 'OL.L3');
+  chain(W, '3L3', 'MR.T1', 'OL.L3'); chain(W, '3L2', 'MR.T2', 'OL.L2'); chain(W, '3L1', 'MR.T3', 'OL.L1');
+  olToMotor(W);
+  chain(W, '1', 'FU6.2', 'TB.1a'); chain(W, '1', 'TB.1b', 'ES.11');
+  chain(W, '2', 'ES.12', 'STOP.1');
+  chain(W, '3', 'STOP.2', 'FWD.3', 'REV.3', 'TB.3b'); chain(W, '3', 'TB.3a', 'MF.13', 'MR.13');
+  chain(W, '4', 'FWD.4', 'TB.4b'); chain(W, '4', 'TB.4a', 'MF.14', 'MR.21');
+  chain(W, '5', 'MR.22', 'MF.A1', 'TB.5a'); chain(W, '5', 'TB.5b', 'PLG.X1');
+  chain(W, '6', 'REV.4', 'TB.6b'); chain(W, '6', 'TB.6a', 'MR.14', 'MF.21');
+  chain(W, '7', 'MF.22', 'MR.A1', 'TB.7a'); chain(W, '7', 'TB.7b', 'PLA.X1');
+  chain(W, '8', 'MF.A2', 'MR.A2', 'OL.95');
+  chain(W, '0', 'CT.X2', 'OL.96'); chain(W, '0', 'CT.X2', 'TB.0a'); chain(W, '0', 'TB.0b', 'PLG.X2', 'PLA.X2');
+  const aux = [['13', '14', 0], ['21', '22', 1]];
+  const comps = baseComps().concat([
+    { id: 'MF', type: 'contactor', x: 40, y: 330, label: 'MF', coil: '120VAC', aux, mech: 'MR' },
+    { id: 'MR', type: 'contactor', x: 265, y: 330, label: 'MR', coil: '120VAC', aux, mech: 'MF' },
+    { id: 'TB', type: 'tb', x: 60, y: 590, label: 'TB1 TERMINAL STRIP', blocks: ['1', '3', '4', '5', '6', '7', '0', 'T1', 'T2', 'T3'] },
+    { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'STOP', type: 'pb', kind: 'NC', legend: 'STOP', t: ['1', '2'], color: '#d32f2f' }, door(1, 0)),
+    Object.assign({ id: 'FWD', type: 'pb', kind: 'NO', legend: 'FORWARD', t: ['3', '4'], color: '#2e7d32' }, door(2, 0)),
+    Object.assign({ id: 'REV', type: 'pb', kind: 'NO', legend: 'REVERSE', t: ['3', '4'], color: '#f9a825' }, door(3, 0)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'FORWARD', color: '#00e676', volts: 120 }, door(1, 1)),
+    Object.assign({ id: 'PLA', type: 'pilot', legend: 'REVERSE', color: '#ffab00', volts: 120 }, door(2, 1)),
+    { id: 'CONV', type: 'conveyor', x: 1180, y: 720, w: 280, label: 'Conveyor 3 (reversing)', motor: 'MTR' },
+  ]);
+  comps.find(c => c.id === 'OL').x = 500;
+  return { id: 'C', name: 'Conveyor 3 — Reversing Starter', dwg: 'E-301', comps, wires: W, layout: LAYOUT, wireColor: wireColorA, startPB: ['FWD', 'REV'], motor: 'MTR', ds: 'DS', runLamp: 'PLG' };
+}
+
+/* ===================== MACHINE D: lift station with H-O-A and floats ===================== */
+function buildMachineD() {
+  const W = [];
+  powerSection(W);
+  chain(W, '1', 'FU6.2', 'TB.1a', 'M.23');
+  chain(W, '1', 'TB.1b', 'HOA.H1', 'HOA.A1'); chain(W, '1', 'TB.1b', 'LSHH.1');
+  chain(W, '3', 'TB.3b', 'HOA.H2'); chain(W, '3', 'TB.3b', 'LSH.2'); chain(W, '3', 'TB.3a', 'M.14', 'OL.95');
+  chain(W, '4', 'HOA.A2', 'TB.4b', 'LSL.1');
+  chain(W, '6', 'LSL.2', 'LSH.1'); chain(W, '6', 'LSL.2', 'TB.6b'); chain(W, '6', 'TB.6a', 'M.13');
+  chain(W, '5', 'OL.96', 'M.A1');
+  chain(W, '7', 'M.24', 'TB.7a'); chain(W, '7', 'TB.7b', 'PLG.X1');
+  chain(W, '8', 'LSHH.2', 'TB.8b', 'PLR.X1');
+  chain(W, '0', 'CT.X2', 'TB.0a'); chain(W, '0', 'CT.X2', 'M.A2'); chain(W, '0', 'TB.0b', 'PLG.X2', 'PLR.X2');
+  const comps = powerComps('120VAC').concat([
+    { id: 'TB', type: 'tb', x: 60, y: 590, label: 'TB1 TERMINAL STRIP', blocks: ['1', '3', '4', '6', '7', '8', '0', 'T1', 'T2', 'T3'] },
+    { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
+    Object.assign({ id: 'HOA', type: 'sel', legend: 'PUMP H-O-A', positions: ['HAND', 'OFF', 'AUTO'], pos: 2, contacts: [{ t: ['H1', 'H2'], on: ['HAND'] }, { t: ['A1', 'A2'], on: ['AUTO'] }] }, door(0, 0)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'PUMP RUNNING', color: '#00e676', volts: 120 }, door(0, 1)),
+    Object.assign({ id: 'PLR', type: 'pilot', legend: 'HIGH LEVEL', color: '#ff1744', volts: 120 }, door(1, 1)),
+    { id: 'WELL', type: 'tank', x: 1215, y: 640, label: 'Wet well', pump: 'MTR', level0: 0.5 },
+    { id: 'LSL', type: 'float', x: 1218, y: 586, label: 'LSL', tank: 'WELL', sp: 0.25, dx: 30 },
+    { id: 'LSH', type: 'float', x: 1300, y: 586, label: 'LSH', tank: 'WELL', sp: 0.7, dx: 30 },
+    { id: 'LSHH', type: 'float', x: 1382, y: 586, label: 'LSHH', tank: 'WELL', sp: 0.9, dx: 30 },
+  ]);
+  const m = comps.find(c => c.id === 'MTR'); m.label = 'P1 pump motor'; delete m.load; m.x = 975;
+  return { id: 'D', name: 'Lift Station — Pump with H-O-A & Floats', dwg: 'E-401', comps, wires: W, layout: LAYOUT, wireColor: wireColorA, startPB: [], motor: 'MTR', ds: 'DS', runLamp: 'PLG' };
+}
+
+/* ===================== MACHINE E: dual-channel safety relay ===================== */
+function buildMachineE() {
+  const W = [];
+  feedAndCT(W);
+  for (const i of [1, 2, 3]) { chain(W, `2L${i}`, `F${i}.2`, `K1.L${i}`); chain(W, `3L${i}`, `K1.T${i}`, `K2.L${i}`); chain(W, `4L${i}`, `K2.T${i}`, `OL.L${i}`); }
+  olToMotor(W);
+  chain(W, '1', 'FU6.2', 'PSU.L'); chain(W, '0', 'CT.X2', 'PSU.N');
+  chain(W, '100', 'PSU.+V', 'FU7.1');
+  chain(W, 'GND', 'PSU.-V', 'GND.G2');
+  chain(W, '0V', 'PSU.-V', 'SR.A2', 'K1.A2', 'K2.A2', 'TB.0Va'); chain(W, '0V', 'TB.0Vb', 'PLG.X2');
+  chain(W, '200', 'FU7.2', 'SR.A1'); chain(W, '200', 'FU7.2', 'OL.95');
+  chain(W, '205', 'OL.96', 'TB.205a'); chain(W, '205', 'TB.205b', 'STOP.1');
+  chain(W, '201', 'STOP.2', 'START.3', 'TB.201b'); chain(W, '201', 'TB.201a', 'K1.13');
+  chain(W, '202', 'START.4', 'TB.202b'); chain(W, '202', 'TB.202a', 'K1.14', 'SR.13', 'SR.23');
+  chain(W, '203', 'SR.14', 'K1.A1');
+  chain(W, '204', 'SR.24', 'K2.A1', 'TB.204a'); chain(W, '204', 'TB.204b', 'PLG.X1');
+  chain(W, '211', 'SR.S11', 'TB.211a'); chain(W, '211', 'TB.211b', 'ES.11');
+  chain(W, '212', 'ES.12', 'TB.212b'); chain(W, '212', 'TB.212a', 'SR.S12');
+  chain(W, '221', 'SR.S21', 'TB.221a'); chain(W, '221', 'TB.221b', 'ES.21');
+  chain(W, '222', 'ES.22', 'TB.222b'); chain(W, '222', 'TB.222a', 'SR.S22');
+  chain(W, '231', 'SR.S33', 'K1.21'); chain(W, '232', 'K1.22', 'K2.21');
+  chain(W, '233', 'K2.22', 'TB.233a'); chain(W, '233', 'TB.233b', 'RESET.3');
+  chain(W, '234', 'RESET.4', 'TB.234b'); chain(W, '234', 'TB.234a', 'SR.S34');
+  const aux = [['13', '14', 0], ['21', '22', 1]];
+  const comps = baseComps().concat([
+    { id: 'FU7', type: 'fuse', x: 800, y: 105, label: 'FU7', rating: '3A', small: true },
+    { id: 'K1', type: 'contactor', x: 40, y: 330, label: 'K1', coil: '24VDC', aux },
+    { id: 'K2', type: 'contactor', x: 265, y: 330, label: 'K2', coil: '24VDC', aux },
+    { id: 'PSU', type: 'psu', x: 700, y: 330, label: 'PS1' },
+    { id: 'SR', type: 'safety', x: 560, y: 594, label: 'SR1' },
+    { id: 'TB', type: 'tb', x: 50, y: 590, label: '', blocks: ['205', '201', '202', '204', '211', '212', '221', '222', '233', '234', '0V', 'T1', 'T2', 'T3'] },
+    { id: 'GND', type: 'gnd', x: 770, y: 616, label: 'GND' },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], t2: ['21', '22'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'STOP', type: 'pb', kind: 'NC', legend: 'STOP', t: ['1', '2'], color: '#d32f2f' }, door(1, 0)),
+    Object.assign({ id: 'START', type: 'pb', kind: 'NO', legend: 'START', t: ['3', '4'], color: '#2e7d32' }, door(2, 0)),
+    Object.assign({ id: 'RESET', type: 'pb', kind: 'NO', legend: 'SAFETY RESET', t: ['3', '4'], color: '#1565c0' }, door(3, 0)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'RUNNING', color: '#00e676', volts: 24 }, door(1, 1)),
+    { id: 'CONV', type: 'conveyor', x: 1180, y: 720, w: 280, label: 'Robot cell infeed', motor: 'MTR' },
+  ]);
+  comps.find(c => c.id === 'OL').x = 490;
+  comps.find(c => c.id === 'OL').label = 'OL1';
+  return { id: 'E', name: 'Robot Cell Infeed — Safety Relay & Redundant Contactors', dwg: 'E-501', comps, wires: W, layout: LAYOUT, wireColor: wireColorB, startPB: ['START'], motor: 'MTR', ds: 'DS', runLamp: 'PLG' };
+}
+
+/* ===================== MACHINE F: VFD conveyor ===================== */
+function buildMachineF() {
+  const W = [];
+  for (const i of [1, 2, 3]) {
+    chain(W, `1L${i}`, `DS.T${i}`, `F${i}.1`); chain(W, `2L${i}`, `F${i}.2`, `VFD.L${i}`);
+    chain(W, `T${i}`, `VFD.T${i}`, `TB.T${i}a`); chain(W, `T${i}`, `TB.T${i}b`, `MTR.T${i}`);
+  }
+  chain(W, '300', 'VFD.+24', 'VFD.RA'); chain(W, '300', 'VFD.+24', 'TB.300a'); chain(W, '300', 'TB.300b', 'ES.11', 'RESET.3');
+  chain(W, '301', 'ES.12', 'SEL.1');
+  chain(W, '302', 'SEL.2', 'TB.302b'); chain(W, '302', 'TB.302a', 'VFD.DI1');
+  chain(W, '303', 'RESET.4', 'TB.303b'); chain(W, '303', 'TB.303a', 'VFD.DI2');
+  chain(W, '310', 'VFD.10V', 'TB.310a'); chain(W, '310', 'TB.310b', 'POT.CW');
+  chain(W, '311', 'POT.W', 'TB.311b'); chain(W, '311', 'TB.311a', 'VFD.AI1');
+  chain(W, '312', 'VFD.COM', 'TB.312a'); chain(W, '312', 'TB.312b', 'POT.CCW', 'PLR.X2');
+  chain(W, '304', 'VFD.RC', 'TB.304a'); chain(W, '304', 'TB.304b', 'PLR.X1');
+  const comps = [
+    { id: 'DS', type: 'disconnect', x: 50, y: 85, label: 'DS1 DISCONNECT' },
+    { id: 'F1', type: 'fuse', x: 240, y: 95, label: 'F1', rating: '15A' },
+    { id: 'F2', type: 'fuse', x: 290, y: 95, label: 'F2', rating: '15A' },
+    { id: 'F3', type: 'fuse', x: 340, y: 95, label: 'F3', rating: '15A' },
+    { id: 'VFD', type: 'vfd', x: 200, y: 330, label: 'VFD1' },
+    { id: 'TB', type: 'tb', x: 60, y: 590, label: 'TB1 TERMINAL STRIP', blocks: ['300', '302', '303', '310', '311', '312', '304', 'T1', 'T2', 'T3'] },
+    { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
+    { id: 'MTR', type: 'motor', x: 985, y: 700, label: 'MTR1 Conveyor 4 motor', hp: 5, FLA: 7.6, load: 'CONV', vfd: true },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'SEL', type: 'sel', legend: 'OFF / RUN', positions: ['OFF', 'RUN'], pos: 0, contacts: [{ t: ['1', '2'], on: ['RUN'] }] }, door(1, 0)),
+    Object.assign({ id: 'RESET', type: 'pb', kind: 'NO', legend: 'DRIVE RESET', t: ['3', '4'], color: '#1565c0' }, door(2, 0)),
+    Object.assign({ id: 'POT', type: 'pot', legend: 'SPEED' }, door(3, 0)),
+    Object.assign({ id: 'PLR', type: 'pilot', legend: 'DRIVE FAULT', color: '#ff1744', volts: 24 }, door(0, 1)),
+    { id: 'CONV', type: 'conveyor', x: 1180, y: 720, w: 280, label: 'Conveyor 4 (VFD)', motor: 'MTR' },
+  ];
+  return { id: 'F', name: 'Conveyor 4 — VFD Drive', dwg: 'E-601', comps, wires: W, layout: LAYOUT, wireColor: wireColorF, startPB: [], motor: 'MTR', ds: 'DS', vfd: true };
+}
+function wireColorF(n) { if (/^3\d\d$/.test(n)) return '#1565c0'; return wireColorA(n); }
+
+const MACHINES = { A: buildMachineA, B: buildMachineB, C: buildMachineC, D: buildMachineD, E: buildMachineE, F: buildMachineF };
 if (typeof module !== 'undefined') module.exports = { MACHINES, PROGRAM_B, TAGS_B };

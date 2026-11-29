@@ -12,27 +12,48 @@ class Sim {
       this.c[c.id] = c;
       this.list.push(c);
     }
-    this.wires = def.wires;
-    this.loose = new Set();
-    this.shorts = new Set();
+    this.wires = def.wires.map(w => Object.assign({}, w));
+    this.wireByTerm = {};
+    for (const w of this.wires) { this.wireByTerm[w.a] = w.n; this.wireByTerm[w.b] = w.n; }
+    this.loose = new Set();      // open connection at a terminal
+    this.shorts = new Set();     // bolted fault to ground at a terminal
+    this.leaks = new Map();      // insulation leakage to ground: term -> ohms
+    this.inter = new Map();      // intermittent connection: term -> {kind, open, heat, t, comp}
+    this.ghost = false;          // capacitive coupling between conductors in the door cable
+    this.swapped = false;        // two motor leads swapped
     this.t = 0;
     this.events = [];
     this.solve();
   }
   event(msg) { this.events.push(msg); }
-  wireOK(w) { return !this.loose.has(w.a) && !this.loose.has(w.b); }
+  wireNum(t) { return this.wireByTerm[t]; }
+  termOpen(t) { if (this.loose.has(t)) return true; const i = this.inter.get(t); return !!(i && i.open); }
+  wireOK(w) { return !this.termOpen(w.a) && !this.termOpen(w.b); }
+  swapLeads(a, b) {
+    for (const w of this.wires) {
+      if (w.a === a) w.a = b; else if (w.a === b) w.a = a;
+      if (w.b === a) w.b = b; else if (w.b === b) w.b = a;
+    }
+    this.wireByTerm = {};
+    for (const w of this.wires) { this.wireByTerm[w.a] = w.n; this.wireByTerm[w.b] = w.n; }
+    this.swapped = !this.swapped;
+  }
+  common(E) {
+    for (const w of this.wires) if (this.wireOK(w)) E.push({ k: 'S', a: w.a, b: w.b });
+    for (const t of this.shorts) E.push({ k: 'R', a: t, b: 'GND', r: 0.05 });
+    for (const [t, r] of this.leaks) E.push({ k: 'R', a: t, b: 'GND', r });
+  }
   elements() {
     const E = [];
     for (const c of this.list) TYPES[c.type].elements(c, E, this);
-    for (const w of this.wires) if (this.wireOK(w)) E.push({ k: 'S', a: w.a, b: w.b });
-    for (const t of this.shorts) E.push({ k: 'R', a: t, b: 'GND', r: 0.05 });
+    this.common(E);
+    if (this.ghost && this.def.ghost) for (const t of this.def.ghost.terms) E.push({ k: 'R', a: t, b: this.def.ghost.src, r: 5e6 });
     return E;
   }
   ohmElements() {
     const E = [];
     for (const c of this.list) TYPES[c.type].ohms(c, E, this);
-    for (const w of this.wires) if (this.wireOK(w)) E.push({ k: 'S', a: w.a, b: w.b });
-    for (const t of this.shorts) E.push({ k: 'R', a: t, b: 'GND', r: 0.05 });
+    this.common(E);
     return E;
   }
   solve() {
@@ -43,6 +64,15 @@ class Sim {
   vac(a, b) { const x = this.ac.v(a), y = this.ac.v(b); return Math.hypot(x[0] - y[0], x[1] - y[1]); }
   vdc(a, b) { return this.dc.v(a)[0] - this.dc.v(b)[0]; }
   ohms(a, b) { return Solver.resistance(this.ohmElements(), a, b); }
+  // AC voltage read by a low-impedance (LoZ) meter that loads the circuit with r ohms
+  vacLoaded(a, b, r) {
+    const E = this.elements();
+    E.push({ k: 'R', a, b, r });
+    const s = Solver.voltages(E, 'ac');
+    const x = s.v(a), y = s.v(b);
+    return Math.hypot(x[0] - y[0], x[1] - y[1]);
+  }
+  phasor(a) { return this.ac.v(a); }
   settle() {
     for (let i = 0; i < 16; i++) {
       this.solve();
@@ -51,7 +81,22 @@ class Sim {
       if (!ch) break;
     }
   }
+  updateIntermittent(dt) {
+    const mtr = this.c[this.def.motor];
+    for (const [t, st] of this.inter) {
+      if (st.kind === 'vib') {
+        if (st.open) { st.t -= dt; if (st.t <= 0) st.open = false; }
+        else if (mtr && mtr.state === 'run' && Math.random() < dt / (st.mean || 7)) { st.open = true; st.t = 0.4 + Math.random() * 0.6; }
+      } else if (st.kind === 'heat') {
+        const hot = st.comp ? !!this.c[st.comp].on : (mtr && mtr.state === 'run');
+        st.heat = Math.max(0, st.heat + (hot && !st.open ? dt / (st.rise || 30) : -dt / 10));
+        if (!st.open && st.heat >= 1) st.open = true;
+        if (st.open && st.heat < 0.25) st.open = false;
+      }
+    }
+  }
   step(dt) {
+    this.updateIntermittent(dt);
     for (const c of this.list) { const t = TYPES[c.type]; if (t.update) t.update(c, this, dt); }
     this.settle();
     this.t += dt;
@@ -61,6 +106,9 @@ class Sim {
     for (const c of this.list) for (const k in c.f) if (c.f[k]) out.push(c.id + ':' + k);
     for (const t of this.loose) out.push('loose:' + t);
     for (const t of this.shorts) out.push('short:' + t);
+    for (const t of this.leaks.keys()) out.push('leak:' + t);
+    for (const t of this.inter.keys()) out.push('intermittent:' + t);
+    if (this.swapped) out.push('leads swapped');
     return out;
   }
 }
