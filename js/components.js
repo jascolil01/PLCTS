@@ -81,7 +81,7 @@ TYPES.fuse = {
     if (c.f.blown) return false;
     const a = P(c, '1'), b = P(c, '2');
     const I = (s.vac(a, b) + Math.abs(s.vdc(a, b))) / (c.small ? 0.05 : 0.01);
-    if (I > 5 * parseFloat(c.rating)) { c.f.blown = true; s.event(`💥 ${c.label} BLEW (fault current about ${Math.round(I)} A)`); return true; }
+    if (I > 5 * (c.f.wrongRating ? 1 : parseFloat(c.rating))) { c.f.blown = true; s.event(`💥 ${c.label} BLEW (fault current about ${Math.round(I)} A)`); return true; }
     return false;
   },
   render(c, g) {
@@ -90,10 +90,11 @@ TYPES.fuse = {
     el('rect', { x: 6, y: 18, width: w - 12, height: h - 36, rx: 3, fill: '#e8d9b0', stroke: '#8a7a50' }, g);
     el('rect', { x: 5, y: 16, width: w - 10, height: 7, fill: '#b0bec5' }, g);
     el('rect', { x: 5, y: h - 23, width: w - 10, height: 7, fill: '#b0bec5' }, g);
-    txt(g, w / 2, h / 2 + 3, c.rating, 'tiny-dark', { transform: `rotate(-90 ${w / 2} ${h / 2})` });
+    c._rt = txt(g, w / 2, h / 2 + 3, c.rating, 'tiny-dark', { transform: `rotate(-90 ${w / 2} ${h / 2})` });
     txt(g, w / 2, h + 36, c.label, 'plbl');
   },
-  inspect: (c) => `${c.label}: ${c.rating} ${c.small ? 'Class CC control' : 'Class J'} cartridge fuse. There is no blown-fuse indicator — you can't tell by looking. Test it with your meter.`,
+  refresh(c) { c._rt.textContent = c.f.wrongRating ? '1A' : c.rating; },
+  inspect: (c) => `${c.label}: ${c.f.wrongRating ? '1A — the label says this holder needs a ' + c.rating : c.rating} ${c.small ? 'Class CC control' : 'Class J'} cartridge fuse. There is no blown-fuse indicator — you can't tell by looking. Test it with your meter.`,
   part: 'fuse', cost: 18,
 };
 
@@ -105,7 +106,7 @@ TYPES.xfmr = {
   elements(c, E) {
     if (c.f.openPrimary) return;
     E.push({ k: 'R', a: P(c, 'H1'), b: P(c, 'H2'), r: 1500 });
-    E.push({ k: 'E', a: P(c, '_x'), b: P(c, 'X2'), cp: P(c, 'H1'), cn: P(c, 'H2'), g: 0.25 });
+    E.push({ k: 'E', a: P(c, '_x'), b: P(c, 'X2'), cp: P(c, 'H1'), cn: P(c, 'H2'), g: c.f.tap600 ? 0.2 : 0.25 });
     E.push({ k: 'R', a: P(c, '_x'), b: P(c, 'X1'), r: 0.3 });
   },
   ohms(c, E) {
@@ -121,7 +122,9 @@ TYPES.xfmr = {
     txt(g, 75, 111, 'PRI 480V  H1-H2', 'tiny-dark');
     txt(g, 75, 125, 'SEC 120V  X1-X2  150VA', 'tiny-dark');
   },
-  inspect: (c) => `${c.label}: control power transformer, 480 V primary (H1-H2), 120 V secondary (X1-X2), 150 VA. X2 is bonded to ground. No signs of overheating are visible.`,
+  inspect: (c) => `${c.label}: control power transformer, multi-tap primary (480 V or 600 V), 120 V secondary (X1-X2), 150 VA. X2 is bonded to ground. ` +
+    (c.f.tap600 ? 'The H1 primary lead is landed on the 600 V tap — on a 480 V supply that gives only about 96 V out.' : 'The primary is connected on the 480 V taps.'),
+  menu: (c, app) => [{ label: 'Move primary lead to the 480 V tap', repair: true, run: () => { const was = c.f.tap600; c.f.tap600 = false; app.say(was ? 'You move the H1 lead from the 600 V tap to the 480 V tap. The secondary should now be ~120 V.' : 'It was already on the 480 V tap.'); } }],
   part: 'control transformer', cost: 240,
 };
 
@@ -154,12 +157,15 @@ TYPES.contactor = {
     if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? 0.4 : this.dc(c) ? 48 : 46 });
     this.contacts(c, E);
   },
+  rated(c) { return c.f.wrongCoil ? 480 : this.dc(c) ? 24 : 120; },
   settle(c, s) {
-    const dc = this.dc(c), rated = dc ? 24 : 120;
+    const dc = this.dc(c), rated = this.rated(c);
     const v = dc ? s.vdc(P(c, 'A1'), P(c, 'A2')) : s.vac(P(c, 'A1'), P(c, 'A2'));
     let on = c.on;
     const partner = c.mech && s.c[c.mech];
     const blocked = partner && (partner.on || partner.f.welded) && !c.f.ilk && !partner.f.ilk;
+    c.chatter = !dc && v > 0.6 * rated && v < 0.84 * rated && !blocked && !c.f.coilOpen;
+    if (c.chatter) return false;
     if (!on && v > 0.75 * rated && !blocked) on = true;
     else if (on && v < 0.45 * rated) on = false;
     if (c.f.coilOpen) on = false;
@@ -172,7 +178,7 @@ TYPES.contactor = {
     for (let i = 0; i < 3; i++) el('rect', { x: 16 + i * 35, y: 40, width: 18, height: 90, rx: 3, fill: '#2b2f34' }, g);
     el('rect', { x: 122, y: 22, width: 80, height: 126, rx: 4, fill: '#454b52' }, g);
     txt(g, 162, 44, c.label, 'clbl big');
-    txt(g, 162, 60, 'Coil ' + c.coil, 'clbl tiny');
+    c._coilT = txt(g, 162, 60, 'Coil ' + c.coil, 'clbl tiny');
     el('rect', { x: 138, y: 72, width: 48, height: 34, rx: 3, fill: '#111' }, g);
     c._ind = el('rect', { x: 142, y: 76, width: 40, height: 14, fill: '#9e9e9e' }, g);
     c._indT = txt(g, 162, 101, 'OFF', 'clbl tiny');
@@ -180,12 +186,16 @@ TYPES.contactor = {
     txt(g, 162, 138, 'aux contacts', 'clbl tiny');
   },
   refresh(c) {
+    c._coilT.textContent = 'Coil ' + (c.f.wrongCoil ? '480VAC' : c.coil);
     const on = c.on || c.f.welded || c.manual;
     c._ind.setAttribute('y', on ? 88 : 76);
     c._ind.setAttribute('fill', on ? '#43a047' : '#9e9e9e');
     c._indT.textContent = on ? 'PULLED IN' : 'OFF';
   },
-  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.coil}. The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.`,
+  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.f.wrongCoil ? '480VAC (!)' : c.coil}.${c.chatter ? ' It is CHATTERING — buzzing loudly and slamming in and out.' : ''} The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.`,
+  update(c, s, dt) {
+    if (c.chatter) { c.chT = (c.chT || 0) - dt; if (c.chT <= 0) { c.on = !c.on; c.chT = 0.1 + Math.random() * 0.15; } }
+  },
   menu: (c, app) => [c.manual
     ? { label: 'Release the armature', run: () => { c.manual = false; app.addLog(`${c.label} armature released`); } }
     : { label: 'Push armature in by hand (contact test — lock out first!)', run: () => app.pushArmature(c) }],
@@ -380,7 +390,7 @@ TYPES.motor = {
   terms: () => [['T1', 50, 0, 'up'], ['T2', 90, 0, 'up'], ['T3', 130, 0, 'up']],
   init(c) { c.state = 'off'; c.I = [0, 0, 0]; c.rot = 0; c.shake = 0; c.dir = 1; c.speed = 0; },
   elements(c, E) {
-    for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: 35 });
+    for (let i = 1; i <= 3; i++) if (!c.f['open' + i]) E.push({ k: 'R', a: P(c, 'T' + i), b: P(c, '_n'), r: c.f.lowV ? 12 : 35 });
     if (c.f.gnd1) E.push({ k: 'R', a: P(c, 'T1'), b: 'GND', r: 0.5 });
     if (c.f.wet) E.push({ k: 'R', a: P(c, '_n'), b: 'GND', r: 3e5 });
   },
@@ -411,7 +421,7 @@ TYPES.motor = {
     }
     c.state = st;
     if (c.vfd && st === 'hum') { c.I = iph.map(x => x * 2); return false; }
-    c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k * (c.f.bearing ? 2.65 : 1)) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
+    c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k * (c.f.bearing ? 2.65 : c.f.lowV ? 2.9 : 1)) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
     return false;
   },
   update(c, s, dt) {
@@ -442,6 +452,7 @@ TYPES.motor = {
   inspect: (c) => `${c.label}: ${c.hp} HP, 480 V, 3-phase, FLA ${c.FLA} A, wye-connected. ` +
     (c.state === 'run' ? 'It is running smoothly.' : c.state === 'hum' ? 'It is humming loudly and vibrating but the shaft is not turning!' : 'It is stopped.') +
     (c.state === 'run' ? ` Shaft rotation: ${c.dir > 0 ? 'clockwise (forward)' : 'COUNTER-clockwise (reverse)'}.` : '') +
+    (c.f.lowV ? ' The terminal box is wired for the LOW-voltage (240 V) connection — T4-T7, T5-T8, T6-T9 are paralleled. On 480 V that\'s badly overvolting the windings, and the frame is very hot.' : ' Leads are connected for 480 V (high voltage).') +
     (c.f.wet ? ' The motor sat in floodwater last week — there is still moisture in the terminal box.' : '') +
     (c.f.bearing ? ' The drive-end bearing is growling and the motor frame is too hot to keep your hand on.' : '') +
     ' The terminal box leads are labeled T1, T2, T3.',
@@ -457,7 +468,9 @@ TYPES.conveyor = {
   update(c, s, dt) {
     const m = s.c[c.motor];
     c.dir = m ? m.dir : 1;
-    if (m && m.state === 'run') {
+    const want = m && m.state === 'run' && !c.f.slip ? 1 : 0;
+    c.vel = (c.vel || 0) + Math.sign(want - (c.vel || 0)) * Math.min(Math.abs(want - (c.vel || 0)), dt / 1.2);
+    if (m && m.state === 'run' && !c.f.slip) {
       const v = (m.speed || 1) * (m.dir || 1);
       c.off = (c.off + dt * 60 * v + 400) % 40;
       if (c.box >= 0) { c.box = Math.max(0, c.box + dt * 0.1 * v); if (c.box > 1.02) { c.box = 0; s.event('A carton went off the end of the conveyor'); } }
@@ -495,10 +508,11 @@ TYPES.conveyor = {
     if (c.box >= 0) { c._boxg.setAttribute('visibility', 'visible'); c._boxg.setAttribute('transform', `translate(${30 + c.box * (w - 60)},60)`); }
     else c._boxg.setAttribute('visibility', 'hidden');
   },
-  inspect: (c) => c.f.jam ? 'A crushed carton is wedged between the belt and the side guard. The belt cannot move. (Mechanical work — lock out first!)'
+  inspect: (c) => c.f.slip ? 'The belt is slack and the drive pulley is glazed. The motor and pulley spin but the BELT ISN\'T MOVING — it\'s slipping.' : c.f.jam ? 'A crushed carton is wedged between the belt and the side guard. The belt cannot move. (Mechanical work — lock out first!)'
     : `Belt, rollers and guards look normal. ${c.box >= 0 ? `A carton is on the belt${c.box > 0.75 ? ' at the discharge end' : ''}.` : ''}`,
   menu(c, app) {
     const m = [];
+    if (c.f.slip) m.push({ label: 'Re-tension the belt & clean the drive pulley', repair: true, run: () => { c.f.slip = false; app.say('You clean the glazed drive pulley and re-tension the belt. It grips now.'); } });
     if (c.f.jam) m.push({ label: 'Clear the jammed carton', repair: true, run: () => { c.f.jam = false; app.say('You pull the crushed carton out from under the guard. The belt turns freely by hand now.'); } });
     if (c.boxes) m.push({ label: 'Remove carton at end / load new carton', run: () => { c.box = 0; app.say('Carton removed; a new carton is placed at the infeed.'); } });
     return m;
@@ -542,6 +556,7 @@ const PLCLogic = {
       case 'nc': return !tags[n.tag];
       case 'ser': return n.items.every(x => this.ev(x, tags));
       case 'par': return n.items.some(x => this.ev(x, tags));
+      case 'cmp': { const a = +tags[n.tag] || 0; return n.op === '>=' ? a >= n.v : n.op === '<' ? a < n.v : n.op === '>' ? a > n.v : a <= n.v; }
     }
     return false;
   },
@@ -554,6 +569,9 @@ const PLCLogic = {
         tm.en = v; if (!v) tm.acc = 0;
         tags[r.out.tag + '.EN'] = v;
         tags[r.out.tag + '.DN'] = v && tm.acc >= r.out.pre;
+      } else if (r.out.t === 'ctu') {
+        if (v && !tags[r.out.tag + '.CU']) tags[r.out.tag + '.ACC'] = (tags[r.out.tag + '.ACC'] || 0) + 1;
+        tags[r.out.tag + '.CU'] = v;
       }
     }
   },

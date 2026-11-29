@@ -4,6 +4,7 @@ const PlcView = (function () {
   const CW = 120, RH = 74;
   function layout(n) {
     if (n.t === 'no' || n.t === 'nc') return { w: CW, h: RH, n };
+    if (n.t === 'cmp') return { w: 140, h: RH, n };
     const kids = n.items.map(layout);
     if (n.t === 'ser') return { w: kids.reduce((a, k) => a + k.w, 0), h: Math.max(...kids.map(k => k.h)), n, kids };
     return { w: Math.max(...kids.map(k => k.w)) + 20, h: kids.reduce((a, k) => a + k.h, 0), n, kids };
@@ -23,6 +24,18 @@ const PlcView = (function () {
       refs.push({ hl, n });
       return;
     }
+    if (n.t === 'cmp') {
+      const g = el('g', {}, svg);
+      el('line', { x1: x, y1: y, x2: x + 10, y2: y, class: 'lw' }, g);
+      el('line', { x1: x + 130, y1: y, x2: x + 140, y2: y, class: 'lw' }, g);
+      el('rect', { x: x + 10, y: y - 16, width: 120, height: 32, class: 'lbox' }, g);
+      el('text', { x: x + 70, y: y - 2, class: 'ltag', 'text-anchor': 'middle', text: `${n.tag} ${n.op} ${n.v}` }, g);
+      const val = el('text', { x: x + 70, y: y + 11, class: 'ldesc', 'text-anchor': 'middle', text: '' }, g);
+      el('text', { x: x + 70, y: y + 30, class: 'ldesc', 'text-anchor': 'middle', text: (tags[n.tag] || '').replace(/_/g, ' ') }, g);
+      const hl = el('rect', { x: x + 10, y: y - 16, width: 120, height: 32, class: 'lhl' }, g);
+      refs.push({ hl, n, val });
+      return;
+    }
     if (n.t === 'ser') {
       let cx = x;
       lo.kids.forEach(k => { draw(svg, k, cx, y, refs, tags); cx += k.w; });
@@ -40,11 +53,14 @@ const PlcView = (function () {
     el('line', { x1: x + lo.w, y1: y, x2: x + lo.w, y2: last, class: 'lw' }, svg);
   }
 
-  function build(container, program, tagNames) {
+  function build(container, program, tagNames, analog) {
     container.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'plc-head';
-    head.innerHTML = '<div class="plc-status" id="plc-status"></div><div class="plc-io" id="plc-io"></div>';
+    head.innerHTML = '<div class="plc-status" id="plc-status"></div><div class="plc-io" id="plc-io"></div>' + (analog ? `<details class="plc-cfg"><summary>⚙ Analog input setup</summary>
+      <div><label>AI0 (air pressure, 4-20 mA) range: <input type="number" id="cfg-lo" step="1"> to <input type="number" id="cfg-hi" step="1"> psi</label></div>
+      <div><label>AI1 (platen RTD) sensor type: <select id="cfg-type"><option>PT100</option><option>PT1000</option></select></label></div>
+      <button class="btn small" id="cfg-save">Download to PLC</button></details>` : '');
     container.appendChild(head);
     const svg = el('svg', { class: 'ladder' });
     container.appendChild(svg);
@@ -70,6 +86,13 @@ const PlcView = (function () {
         el('text', { x: W - 140, y: oy + 32, class: 'ldesc', 'text-anchor': 'middle', text: (tagNames[r.out.tag] || '').replace(/_/g, ' ') }, o);
         const hl = el('rect', { x: W - 163, y: oy - 17, width: 46, height: 34, class: 'lhl' }, o);
         outs.push({ hl, tag: r.out.tag });
+      } else if (r.out.t === 'ctu') {
+        o = el('g', {}, svg);
+        el('rect', { x: W - 200, y: oy - 26, width: 150, height: 52, class: 'lbox' }, o);
+        el('text', { x: W - 125, y: oy - 6, class: 'ltag', 'text-anchor': 'middle', text: `CTU  ${r.out.tag}` }, o);
+        const acc = el('text', { x: W - 125, y: oy + 12, class: 'ldesc', 'text-anchor': 'middle', text: '' }, o);
+        el('line', { x1: W - 50, y1: oy, x2: W - 40, y2: oy, class: 'lw' }, o);
+        outs.push({ ctu: r.out.tag, acc });
       } else {
         o = el('g', {}, svg);
         el('rect', { x: W - 200, y: oy - 26, width: 150, height: 58, class: 'lbox' }, o);
@@ -84,15 +107,23 @@ const PlcView = (function () {
     el('line', { x1: 40, y1: 40, x2: 40, y2: y, class: 'lrail' }, svg);
     el('line', { x1: W - 40, y1: 40, x2: W - 40, y2: y, class: 'lrail' }, svg);
     svg.setAttribute('viewBox', `0 0 ${W} ${y + 10}`);
+    let cfgInit = false;
     return {
       update(plc) {
         const tags = plc.tags || {};
+        if (analog && !cfgInit && document.getElementById('cfg-lo')) {
+          cfgInit = true;
+          document.getElementById('cfg-lo').value = plc.cfg.ai0lo; document.getElementById('cfg-hi').value = plc.cfg.ai0hi; document.getElementById('cfg-type').value = plc.cfg.ai1type;
+          document.getElementById('cfg-save').onclick = () => App.setPlcCfg(plc, { ai0lo: +document.getElementById('cfg-lo').value, ai0hi: +document.getElementById('cfg-hi').value, ai1type: document.getElementById('cfg-type').value });
+        }
         const on = plc.powered;
         for (const r of refs) {
-          const v = r.n.t === 'no' ? !!tags[r.n.tag] : !tags[r.n.tag];
+          const v = r.n.t === 'cmp' ? PLCLogic.ev(r.n, tags) : r.n.t === 'no' ? !!tags[r.n.tag] : !tags[r.n.tag];
           r.hl.setAttribute('class', 'lhl' + (on && v ? ' on' : ''));
+          if (r.val) r.val.textContent = on ? `value = ${(+tags[r.n.tag] || 0).toFixed(1)}` : '';
         }
         for (const o of outs) {
+          if (o.ctu) { o.acc.textContent = `ACC ${on ? tags[o.ctu + '.ACC'] || 0 : 0}`; continue; }
           if (o.hl) o.hl.setAttribute('class', 'lhl' + (on && tags[o.tag] ? ' on' : ''));
           else {
             const tm = (plc.timers || {})[o.timer] || { acc: 0 };
@@ -105,8 +136,9 @@ const PlcView = (function () {
         const io = document.getElementById('plc-io');
         if (io) {
           const cells = [];
-          for (let i = 0; i < 6; i++) cells.push(`<div class="io ${on && tags['I0.' + i] ? 'on' : ''}"><b>I0.${i}</b><span>${tagNames['I0.' + i]}</span></div>`);
-          for (let i = 0; i < 3; i++) cells.push(`<div class="io out ${on && tags['Q0.' + i] ? 'on' : ''}"><b>Q0.${i}</b><span>${tagNames['Q0.' + i]}</span></div>`);
+          for (const k of Object.keys(tagNames).filter(k => /^I\d/.test(k))) cells.push(`<div class="io ${on && tags[k] ? 'on' : ''}"><b>${k}</b><span>${tagNames[k]}</span></div>`);
+          for (const k of Object.keys(tagNames).filter(k => /^Q\d/.test(k))) cells.push(`<div class="io out ${on && tags[k] ? 'on' : ''}"><b>${k}</b><span>${tagNames[k]}</span></div>`);
+          for (const k of Object.keys(tagNames).filter(k => /^AI\d/.test(k))) cells.push(`<div class="io ai"><b>${k} = ${on ? (+tags[k] || 0).toFixed(1) : '--'}</b><span>${tagNames[k]}</span></div>`);
           cells.push(`<div class="io bit ${on && tags.Run ? 'on' : ''}"><b>Run</b><span>internal bit</span></div>`);
           cells.push(`<div class="io bit ${on && tags.Fault ? 'on' : ''}"><b>Fault</b><span>internal bit</span></div>`);
           io.innerHTML = cells.join('');

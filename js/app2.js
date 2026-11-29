@@ -58,6 +58,7 @@ Object.assign(App, {
       else if (k === 'resetol') { s.c.OL.tripped = false; s.c.OL.heat = 0; }
       else if (k === 'vfdreset') { s.c.VFD.fault = null; }
       else if (k === 'reset') { s.c.RESET.pressed = true; st(2); s.c.RESET.pressed = false; st(2); }
+      else if (k === 'wait') { settle = Math.max(settle, +v * 10); }
       else if (k === 'run') {
         if (def.startPB && def.startPB.length) { const b = s.c[def.startPB[0]]; b.pressed = true; st(3); b.pressed = false; st(8); }
         else if (s.c.HOA) { s.c.HOA.pos = 0; st(5); }
@@ -80,7 +81,7 @@ Object.assign(App, {
       try {
         const s = this.expertSim(sc, conds);
         if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG'].includes(st.mode)) st.reading = this.measure(s, st.mode, st.a, st.b);
-        else if (st.mode === 'CLAMP') { const w = s.wireNum(st.a) || ''; const ph = +String(w).slice(-1) - 1; const I = s.c[s.def.motor].I[ph] || 0; st.reading = I.toFixed(1) + ' A'; }
+        else if (st.mode === 'CLAMP') { st.reading = this.clampAmps(s, s.wireNum(st.a) || '').toFixed(1) + ' A'; }
         else if (st.mode === 'ROT') st.reading = this.rotText(s, st.a.split(','));
         else if (st.mode === 'INSPECT') st.reading = '';
         else if (st.mode === 'TUG') st.reading = '';
