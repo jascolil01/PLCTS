@@ -93,6 +93,9 @@ class Sim {
       if (st.kind === 'vib') {
         if (st.open) { st.t -= dt; if (st.t <= 0) st.open = false; }
         else if (mtr && mtr.state === 'run' && Math.random() < dt / (st.mean || 7)) { st.open = true; st.t = 0.4 + Math.random() * 0.6; }
+      } else if (st.kind === 'rand') {
+        if (st.open) { st.t -= dt; if (st.t <= 0) st.open = false; }
+        else if (Math.random() < dt / (st.mean || 8)) { st.open = true; st.t = 0.5 + Math.random() * 1.5; }
       } else if (st.kind === 'heat') {
         const hot = st.comp ? !!this.c[st.comp].on : (mtr && mtr.state === 'run');
         st.heat = Math.max(0, st.heat + (hot && !st.open ? dt / (st.rise || 30) : -dt / 10));

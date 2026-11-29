@@ -284,7 +284,10 @@ const SchematicsExtra = (function () {
     k.L([[200, 300], [380, 300], [380, 230], [360, 230]], 'VFD.R'); k.T(206, 314, 'R', 'sts', 'start');
     k.S('rect', { x: 300, y: 222, width: 60, height: 16, fill: 'none' }); k.S('path', { d: 'M302 230 l6 -6 l8 12 l8 -12 l8 12 l8 -12 l8 12 l8 -6', fill: 'none' });
     k.T(330, 214, 'BR1 75 Ω braking resistor', 'sts');
-        k.T(240, 620, 'COM is bonded to ground in this panel.', 'sts', 'start');
+        k.box(240, 700, 150, 90, 'OPT1 OPTION CARD');
+    ['ENC+ (E+) → ENC1 +24 V', 'ENC0 (E0) → ENC1 0 V', 'A (EA), B (EB) ← ENC1 A/B', 'PTC1/PTC2 (P1/P2) ↔ motor PTC'].forEach((t, i) => k.T(248, 720 + i * 16, t, 'sts', 'start'));
+    k.L([[390, 770], [440, 770]], 'MTR.P1'); k.T(444, 774, 'MTR1 P1-P2 thermistor (≈150 Ω cold)', 'sts', 'start');
+    k.T(240, 620, 'COM is bonded to ground in this panel.', 'sts', 'start');
     k.T(240, 636, 'Key parameters: P0305 motor FLA, P1082 max Hz,', 'sts', 'start');
     k.T(240, 652, 'P1120 accel time. View on the drive keypad.', 'sts', 'start');
     return k.segs;
@@ -314,11 +317,13 @@ const SchematicsExtra = (function () {
     k.T(720, 404, 'OSSD1', 'sts', 'end'); k.T(720, 474, 'OSSD2', 'sts', 'end');
     rung(k, { y: 400, x0: 730, rx: 0, dot: false, items: [
       { s: 'nc', lab: 'GS1 ch1', a: 'GS.11', b: 'GS.12', sub: '11-12', w: '212' },
-      { s: 'pbnc', lab: 'E-STOP ch1', a: 'ES.11', b: 'ES.12', sub: '11-12', w: '213', tb: 1 }], end: { x: 1020, lab: '→ SR2 S12' } });
+      { s: 'nc', lab: 'RS1 cord', a: 'RS.11', b: 'RS.12', sub: '11-12', w: '214', tb: 1 },
+      { s: 'pbnc', lab: 'E-STOP ch1', a: 'ES.11', b: 'ES.12', sub: '11-12', w: '213', tb: 1 }], end: { x: 1080, lab: '→ SR2 S12' } });
     k.T(745, 392, '211', 'swnt');
     rung(k, { y: 470, x0: 730, rx: 0, dot: false, items: [
       { s: 'nc', lab: 'GS1 ch2', a: 'GS.21', b: 'GS.22', sub: '21-22', w: '222' },
-      { s: 'pbnc', lab: 'E-STOP ch2', a: 'ES.21', b: 'ES.22', sub: '21-22', w: '223', tb: 1 }], end: { x: 1020, lab: '→ SR2 S22' } });
+      { s: 'nc', lab: 'RS1 cord', a: 'RS.21', b: 'RS.22', sub: '21-22', w: '224', tb: 1 },
+      { s: 'pbnc', lab: 'E-STOP ch2', a: 'ES.21', b: 'ES.22', sub: '21-22', w: '223', tb: 1 }], end: { x: 1080, lab: '→ SR2 S22' } });
     k.T(745, 462, '221', 'swnt');
     k.L([[685, 500], [685, 530], [xr, 530]], 'LC.BU'); k.tb(685, 515);
     // reset & outputs
@@ -433,9 +438,56 @@ const SchematicsExtra = (function () {
     k.box(480, 700, 70, 70, ''); k.T(515, 724, 'RTD+', 'stb2'); k.T(515, 760, 'RTD–', 'stb2');
     k.L([[480, 720], [420, 720], [420, 736]], 'PLC.RTD+'); k.wn(450, 712, '140'); k.box(400, 736, 40, 24, ''); k.T(420, 752, 'PT100', 'sts');
     k.L([[420, 760], [420, 770], [480, 770], [480, 760]], 'PLC.RTD-'); k.wn(455, 780, '141');
+    k.box(480, 790, 70, 30, ''); k.T(515, 809, 'TC+ / TC–', 'stb2');
+    k.L([[480, 805], [440, 805]], 'PLC.TC+'); k.box(400, 795, 40, 20, ''); k.T(420, 809, 'TC1 J', 'sts'); k.wn(460, 797, '150');
+    k.T(30, 806, 'TC1 (type J) = die high-limit: fault above 215 °C or below -40 °C.', 'sts', 'start');
     k.T(30, 820, 'Loop: +24 → PT1+ → PT1– → AI0+ → 250 Ω → 0V, so 4-20 mA = 1-5 V at the PLC.', 'sts', 'start');
     k.T(30, 834, 'AI0 scaled 0-150 psi. AI1 = 2-wire PT100 (lead resistance adds to the reading).', 'sts', 'start');
     return k.segs;
   }
-  return { C, D, E, F, G: Gs, H: Hs, I: Is };
+
+  /* ---------------- J: booster pump skid ---------------- */
+  function Js(svg, kit, titleBlock) {
+    const k = kit(svg); k.svgRef = svg;
+    const W = 1200, H = 900; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    titleBlock(k, W, H, 'BOOSTER PUMP SKID — PLC I/O', 'E-1001');
+    const X = [90, 140, 190];
+    feed(k, X);
+    X.forEach((x, i) => {
+      const n = i + 1;
+      k.L([[x, 200], [x, 290]], `F${n}.2`); k.wnv(x, 272, `2L${n}`);
+      k.contactV(x, 290, `M.L${n}`, `M.T${n}`); k.L([[x, 330], [x, 370]], `M.T${n}`);
+      k.heaterV(x, 370, `OL.L${n}`, `OL.T${n}`); k.L([[x, 410], [x, 470]], `OL.T${n}`);
+    });
+    k.T(52, 314, 'M1', 'st', 'end'); k.T(52, 394, 'OL1', 'st', 'end');
+    motor(k, 510, X, 'PUMP');
+    const c = ct(k, 400, 200, 380);
+    k.L([c.x1, [500, c.x1[1]]], 'FU6.2'); k.box(500, 300, 80, 46, 'PS1'); k.T(540, 322, '24 VDC', 'sts');
+    k.L([c.x2, [c.x2[0], 336], [500, 336]], 'CT.X2');
+    k.L([[580, 310], [600, 310]], 'PSU.+V'); k.fuseH(600, 310, 'FU7', 'FU7.1', 'FU7.2'); k.L([[640, 310], [660, 310], [660, 800]], 'FU7.2'); k.wn(650, 300, '101');
+    k.box(860, 380, 80, 380, ''); k.T(900, 372, 'PLC3 IN', 'stb2');
+    const ins = [
+      ['I0', 'pbno', 'START', 'START.3', 'START.4', '120'], ['I1', 'pbnc', 'STOP', 'STOP.1', 'STOP.2', '121'], ['I2', 'pbno', 'RESET', 'RESET.3', 'RESET.4', '122'],
+      ['I3', 'sens', 'LSL1 cap probe', 'CAP.BN', 'CAP.BK', '123'], ['I4', 'no', 'FS1 flow', 'FS.1', 'FS.2', '124'], ['I5', 'no', 'M1 13-14', 'M.13', 'M.14', '125'], ['I6', 'nc', 'OL1 95-96', 'OL.95', 'OL.96', '126']];
+    ins.forEach(([inp, kind, lab, a, b, w], i) => {
+      const y = 405 + i * 50;
+      k.dot(660, y);
+      if (kind === 'sens') { k.L([[660, y], [700, y]], a); k.box(700, y - 12, 50, 24, ''); k.T(725, y + 4, 'BK', 'sts'); k.T(725, y - 16, lab, 'st'); k.L([[750, y], [860, y]], b); }
+      else { k.L([[660, y], [700, y]], a); if (kind === 'pbno' || kind === 'pbnc') k.pb(700, y, lab, a, b, kind === 'pbnc'); else if (kind === 'nc') k.nc(700, y, lab, a, b); else k.no(700, y, lab, a, b); k.L([[740, y], [860, y]], b); }
+      k.wn(800, y, w); k.T(900, y + 4, inp, 'stb2');
+    });
+    k.box(990, 380, 70, 220, ''); k.T(1025, 372, 'PLC3 OUT', 'stb2');
+    [['Q0', 'M1 coil', '140'], ['Q1', 'RUN', '141'], ['Q2', 'FAULT', '142'], ['Q3', 'PUMP light', '143']].forEach(([q, lab, w], i) => {
+      const y = 430 + i * 44; k.T(1025, y + 4, q, 'stb2'); k.L([[1060, y], [1110, y]], ['PLC.Q0', 'PLC.Q1', 'PLC.Q2', 'PLC.Q3'][i]); k.wn(1085, y, w); k.T(1114, y + 4, lab, 'sts', 'start');
+    });
+    k.T(260, 600, 'ANALOG INPUTS (4-20 mA, 250 Ω inputs)', 'stb2', 'start');
+    k.L([[260, 640], [320, 640]], 'LT.+'); k.T(262, 632, '+24 (101)', 'sts', 'start'); k.box(320, 628, 46, 24, ''); k.T(343, 644, 'LT1', 'sts'); k.T(343, 622, 'ultrasonic', 'sts');
+    k.L([[366, 640], [480, 640]], 'LT.-'); k.wn(420, 640, '130'); k.tb(400, 640); k.box(480, 626, 80, 30, ''); k.T(520, 645, 'AI0 level %', 'sts');
+    k.L([[260, 700], [320, 700]], 'PT.+'); k.T(262, 692, '+24 (101)', 'sts', 'start'); k.box(320, 688, 46, 24, ''); k.T(343, 704, 'PT2', 'sts'); k.T(343, 682, 'discharge', 'sts');
+    k.L([[366, 700], [480, 700]], 'PT.-'); k.wn(420, 700, '131'); k.tb(400, 700); k.box(480, 686, 80, 30, ''); k.T(520, 705, 'AI1 psi', 'sts');
+    k.T(30, 790, 'Pump runs from 40 % down to 15 % tank level (LT1), only if LSL1 sees liquid and OL1 is OK.', 'sts', 'start');
+    k.T(30, 804, 'Faults: no flow 5 s, either transmitter below 4 mA, discharge above 120 psi.', 'sts', 'start');
+    return k.segs;
+  }
+  return { C, D, E, F, G: Gs, H: Hs, I: Is, J: Js };
 })();

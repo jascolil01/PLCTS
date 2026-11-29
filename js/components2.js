@@ -54,7 +54,12 @@ TYPES.tank = {
   update(c, s, dt) {
     const m = s.c[c.pump];
     const inflow = c.fast ? 0.06 : 0.022;
-    const out = m && m.state === 'run' ? 0.07 : 0;
+    const v = c.valve ? s.c[c.valve] : null;
+    const valveOpen = !v || !v.f.closed;
+    const run = m && m.state === 'run' && c.level > 0.02;
+    c.flow = run && valveOpen ? (m.dir < 0 ? 0.3 : 1) : 0;
+    c.psi = run ? (!valveOpen ? 115 : m.dir < 0 ? 25 : 80) : 0;
+    const out = 0.07 * c.flow;
     c.level = Math.max(0, Math.min(1, c.level + dt * (inflow - out)));
     c.dry = m && m.state === 'run' && c.level < 0.03;
   },
@@ -124,8 +129,9 @@ TYPES.pot = {
   init(c) { if (c.pos === undefined) c.pos = 0.75; },
   elements(c, E) {
     if (c.f.open) return;
-    E.push({ k: 'R', a: P(c, 'CW'), b: P(c, 'W'), r: 10000 * (1 - c.pos) + 5 });
-    E.push({ k: 'R', a: P(c, 'W'), b: P(c, 'CCW'), r: 10000 * c.pos + 5 });
+    const p = c.f.reversed ? 1 - c.pos : c.pos;
+    E.push({ k: 'R', a: P(c, 'CW'), b: P(c, 'W'), r: 10000 * (1 - p) + 5 });
+    E.push({ k: 'R', a: P(c, 'W'), b: P(c, 'CCW'), r: 10000 * p + 5 });
   },
   ohms(c, E) { this.elements(c, E); },
   render(c, g, app) {
@@ -147,6 +153,7 @@ TYPES.pot = {
     c._kn.setAttribute('transform', `rotate(${-135 + c.pos * 270} 60 74)`);
     c._pct.textContent = `${Math.round(c.pos * 100)}%`;
   },
+  menu: (c, app) => [{ label: 'Swap the two outer (CW/CCW) pot wires', repair: true, run: () => { c.f.reversed = !c.f.reversed; app.say('You swap the leads on the pot\'s two outer terminals.'); } }],
   inspect: (c) => `${c.legend}: 10 kΩ speed potentiometer. CW = 10 V reference, W = wiper (to AI1), CCW = common. Set to ${Math.round(c.pos * 100)}%.`,
   part: 'potentiometer', cost: 40,
 };
@@ -156,16 +163,18 @@ const VFD_CTRL = ['+24', 'DI1', 'DI2', 'COM', '10V', 'AI1', 'RA', 'RC'];
 const VFD_FAULTS = {
   F0001: 'OVERCURRENT', F0002: 'DC BUS OVERVOLTAGE', F0003: 'UNDERVOLTAGE', F0004: 'DRIVE OVERTEMPERATURE',
   F0007: 'MOTOR OVERLOAD (I²t)', F0011: 'INPUT PHASE LOSS', F0016: 'OUTPUT GROUND FAULT', F0021: 'OUTPUT PHASE LOSS',
-  F0395: 'STO CHANNEL DISCREPANCY',
+  F0395: 'STO CHANNEL DISCREPANCY', F0015: 'MOTOR OVERTEMP (PTC)', F0090: 'ENCODER LOSS', F0091: 'SPEED DEVIATION',
 };
 const VFD_PARAMS = {
   P0304: ['Motor rated voltage (V)', 480], P0305: ['Motor rated current FLA (A)', 7.6], P0310: ['Motor rated frequency (Hz)', 60],
+  P0700: ['Command source (0=terminals, 1=keypad)', 0],
   P1000: ['Speed source (0=AI1 analog, 1=fixed P1001, 2=keypad P1040)', 0], P1001: ['Fixed speed (Hz)', 45], P1040: ['Keypad speed (Hz)', 20],
   P1080: ['Minimum frequency (Hz)', 0], P1082: ['Maximum frequency (Hz)', 60], P1110: ['Direction (0=forward, 1=reverse)', 0],
   P1120: ['Accel time (s)', 3], P1121: ['Decel time (s)', 3],
 };
 // what a correctly set-up drive looks like (used to decide whether a parameter fault is fixed)
 const VFD_VALID = {
+  P0700: (v) => v === 0,
   P0305: (v) => Math.abs(v - 7.6) <= 0.3, P1080: (v) => v <= 10, P1082: (v) => v >= 50 && v <= 66, P1110: (v) => v === 0,
   P1120: (v) => v >= 1 && v <= 10, P1121: (v) => v >= 1 && v <= 10,
 };
@@ -226,7 +235,7 @@ TYPES.vfd = {
       c.sto2 = bus && s.vdc(P(c, 'STO2'), P(c, 'STOC')) > 15;
       c.stoOK = c.sto1 && c.sto2;
     }
-    const run = di1 && !c.fault;
+    const run = di1 && !c.fault && c.params.P0700 === 0;
     if (run !== c.run) { c.run = run; ch = true; }
     c.ai = bus && this.has(c, 'AI1') ? Math.max(0, s.vdc(P(c, 'AI1'), P(c, 'COM'))) : 0;
     c.ll = ll;
@@ -234,6 +243,7 @@ TYPES.vfd = {
   },
   reset(c, s) {
     if (!c.fault) return;
+    if (c.fault === 'F0015' && c.ptcHot) { s.event('VFD: motor thermistor still hot — F0015 won\'t reset'); return; }
     if (c.fault === 'F0004' && c.temp > 0.7) { s.event('VFD: still too hot to reset F0004'); return; }
     s.event(`VFD fault ${c.fault} reset`); c.fault = null; c.i2t = Math.min(c.i2t, 0.5); c.lossT = 0; c.discT = 0; c.olT = 0;
   },
@@ -253,6 +263,20 @@ TYPES.vfd = {
     // heatsink temperature (fan failure → overtemp)
     c.temp = Math.max(0, c.temp + dt * (c.run && c.freq > 5 ? (c.f.fan ? 1 / 28 : 0) : -1 / 20));
     if (c.temp >= 1 && !c.fault) return this.trip(c, s, 'F0004');
+    // option card: motor PTC and encoder
+    const o = c.opt && s.c[c.opt];
+    if (o) {
+      o.chk = (o.chk || 0) - dt;
+      if (o.chk <= 0) { o.chk = 0.5; const R = s.ohms(P(o, 'PTC1'), P(o, 'PTC2')); c.ptcR = R; c.ptcHot = !isFinite(R) || R > 3000; }
+      if (c.ptcHot && !c.fault) return this.trip(c, s, 'F0015');
+      if (c.run && c.freq > 5) {
+        const enc = s.c[o.enc];
+        const A = s.vdc(P(o, 'A'), P(o, 'ENC0')) > 6, B = s.vdc(P(o, 'B'), P(o, 'ENC0')) > 6;
+        const noise = enc && enc.f.noShield && c.freq > 40 && Math.random() < dt / 6;
+        if (!A || !B || noise) { c.encT = (c.encT || 0) + (noise ? 2 : dt); if (c.encT > 1) { c.encT = 0; return this.trip(c, s, 'F0090'); } } else c.encT = 0;
+        if (enc && enc.f.swapAB) { c.devT = (c.devT || 0) + dt; if (c.devT > 1.5) { c.devT = 0; return this.trip(c, s, 'F0091'); } } else c.devT = 0;
+      }
+    }
     // STO discrepancy
     if (this.has(c, 'STO1')) {
       if (c.sto1 !== c.sto2) { c.discT += dt; if (c.discT > 1 && !c.fault) return this.trip(c, s, 'F0395'); } else c.discT = 0;

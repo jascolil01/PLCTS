@@ -58,9 +58,7 @@ const PlcView = (function () {
     const head = document.createElement('div');
     head.className = 'plc-head';
     head.innerHTML = '<div class="plc-status" id="plc-status"></div><div class="plc-io" id="plc-io"></div>' + (analog ? `<details class="plc-cfg"><summary>⚙ Analog input setup</summary>
-      <div><label>AI0 (air pressure, 4-20 mA) range: <input type="number" id="cfg-lo" step="1"> to <input type="number" id="cfg-hi" step="1"> psi</label></div>
-      <div><label>AI1 (platen RTD) sensor type: <select id="cfg-type"><option>PT100</option><option>PT1000</option></select></label></div>
-      <button class="btn small" id="cfg-save">Download to PLC</button></details>` : '');
+      <div id="cfg-fields"></div><button class="btn small" id="cfg-save">Download to PLC</button></details>` : '');
     container.appendChild(head);
     const svg = el('svg', { class: 'ladder' });
     container.appendChild(svg);
@@ -113,8 +111,10 @@ const PlcView = (function () {
         const tags = plc.tags || {};
         if (analog && !cfgInit && document.getElementById('cfg-lo')) {
           cfgInit = true;
-          document.getElementById('cfg-lo').value = plc.cfg.ai0lo; document.getElementById('cfg-hi').value = plc.cfg.ai0hi; document.getElementById('cfg-type').value = plc.cfg.ai1type;
-          document.getElementById('cfg-save').onclick = () => App.setPlcCfg(plc, { ai0lo: +document.getElementById('cfg-lo').value, ai0hi: +document.getElementById('cfg-hi').value, ai1type: document.getElementById('cfg-type').value });
+          const L = { ai0lo: 'AI0 4 mA =', ai0hi: 'AI0 20 mA =', ai1lo: 'AI1 4 mA =', ai1hi: 'AI1 20 mA =', ai1type: 'AI1 RTD type', tcType: 'TC type' };
+          const OPT = { ai1type: ['PT100', 'PT1000'], tcType: ['J', 'K'] };
+          document.getElementById('cfg-fields').innerHTML = Object.keys(plc.cfg).map(k => `<div><label>${L[k] || k} ${OPT[k] ? `<select data-cfg="${k}">${OPT[k].map(o => `<option ${plc.cfg[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="number" data-cfg="${k}" value="${plc.cfg[k]}">`}</label></div>`).join('');
+          document.getElementById('cfg-save').onclick = () => { const cfg = {}; document.querySelectorAll('[data-cfg]').forEach(i => cfg[i.dataset.cfg] = OPT[i.dataset.cfg] ? i.value : +i.value); App.setPlcCfg(plc, cfg); };
         }
         const on = plc.powered;
         for (const r of refs) {
@@ -132,7 +132,7 @@ const PlcView = (function () {
           }
         }
         const s = document.getElementById('plc-status');
-        if (s) s.innerHTML = on ? '<span class="dot on"></span> ONLINE — PLC1 in RUN mode' : '<span class="dot"></span> NO COMMUNICATION — PLC1 has no power';
+        if (s) s.innerHTML = on ? `<span class="dot on"></span> ONLINE — ${plc.label} in RUN mode` : `<span class="dot"></span> NO COMMUNICATION — ${plc.label} has no power`;
         const io = document.getElementById('plc-io');
         if (io) {
           const cells = [];
