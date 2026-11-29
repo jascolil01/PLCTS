@@ -105,7 +105,7 @@ const App = {
     document.querySelector('[data-tab="plc"]').hidden = !this.def.tags;
     this.buildScene();
     this.prints = Schematic.build(sc.machine, $('#print-svg'));
-    if (this.def.tags) this.plcView = PlcView.build($('#plc-view'), this.def.comps.find(c => c.id === 'PLC').program, this.def.tags);
+    if (this.def.tags) { const pc = this.def.comps.find(c => c.id === 'PLC'); this.plcView = PlcView.build($('#plc-view'), pc.program, this.def.tags, pc.type === 'plc2'); }
     else this.plcView = null;
     this.showTab('scene');
     this.setTool('hand');
@@ -270,6 +270,7 @@ const App = {
       if (it.repair) { const f = it.run; it.run = () => this.doWork(it.label, f); }
       items.push(it);
     }
+    if (c.type === 'motor') items.push({ label: '🔌 Reconnect motor leads for 480 V (high voltage)', repair: true, run: () => this.doWork('Reconnected motor for 480 V', () => { const w = c.f.lowV; c.f.lowV = false; this.say(w ? 'You re-jumper the terminal box for the high-voltage (series) connection: T4-T7, T5-T8, T6-T9 tied, T1/T2/T3 to the line.' : 'It was already connected for 480 V.'); }) });
     if (c.type === 'motor') items.push({ label: '🔀 Swap two motor leads (T1 ↔ T3) at the motor', repair: true, run: () => this.swapLeads() });
     if (T.part) items.push({ label: `🔧 Replace ${T.part} ($${T.cost})`, repair: true, run: () => this.replace(c) });
     this.popup(e, c.label || c.legend || c.id, items);
@@ -298,7 +299,7 @@ const App = {
       this.drawProbes();
     } else if (this.tool === 'clamp') {
       const w = this.wireAt[id];
-      if (w !== undefined && /^(\d?L\d|T\d)$/.test(w)) {
+      if (w !== undefined && /^(\d?L\d|T\d|HT\d)$/.test(w)) {
         this.clamp = { id, phase: +w.slice(-1) - 1, wire: w };
         this.did.clamp.add(w);
         this.addLog(`Clamp placed on wire ${w}`);
@@ -326,6 +327,7 @@ const App = {
     const it = this.sim.inter.get(id);
     if (it && it.kind === 'vib') this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the screw is barely snug — the wire wiggles in the terminal. With vibration it will make and break contact!`);
     else if (it && it.kind === 'heat') this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the screw is loose and the insulation right at the terminal is discolored brown — this connection has been overheating.`);
+    else if (this.sim.hiR.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the wire doesn't pull out, but the screw turns a full half-turn before it snugs up, and the conductor is dark and corroded — a high-resistance connection.`);
     else if (this.sim.leaks.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> tight, but the cable jacket nearby is cracked and damp. A tug test can't measure insulation — use the megohmmeter.`);
     else if (this.sim.bridges.some(([a, b]) => a === id || b === id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> tight, but the cable here is crushed where it passes the guard hinge — two conductors are touching through the damaged insulation!`);
     else if (this.sim.shorts.has(id)) this.say(`<b>Tug test ${this.shortTerm(id)}:</b> the connection is tight, but just below the terminal the insulation is scuffed through — bare copper is rubbing on the grounded backplate!`);
@@ -334,7 +336,8 @@ const App = {
     this.addLog(`Tug test at ${this.shortTerm(id)}`);
   },
   reterm(id) {
-    const was = this.sim.loose.has(id) || this.sim.inter.has(id);
+    const was = this.sim.loose.has(id) || this.sim.inter.has(id) || this.sim.hiR.has(id);
+    this.sim.hiR.delete(id);
     this.sim.loose.delete(id);
     this.sim.inter.delete(id);
     this.say(was ? `You strip back the wire, re-land it in ${this.shortTerm(id)} and torque the screw. Solid connection now.` : `You re-torque ${this.shortTerm(id)}. It was already tight.`);
@@ -488,11 +491,15 @@ const App = {
     }
     // clamp
     if (this.clamp) {
-      const mtr = this.sim.c[this.def.motor];
-      const I = mtr.I[this.clamp.phase] * (1 + (Math.random() - 0.5) * 0.01);
+      const I = this.clampAmps(this.sim, this.clamp.wire) * (1 + (Math.random() - 0.5) * 0.01);
       $('#clamp-val').textContent = I < 0.05 ? '0.0' : I.toFixed(1);
       $('#clamp-where').textContent = 'on wire ' + this.clamp.wire;
     } else { $('#clamp-val').textContent = '- -'; $('#clamp-where').textContent = 'not clamped'; }
+  },
+  clampAmps(s, wire) {
+    if (/^HT\d$/.test(wire)) { const h = s.c.HTR; return h && !h.f.open ? s.vac('HTR.1', 'HTR.2') / 77 : 0; }
+    const mtr = s.c[s.def.motor];
+    return mtr ? mtr.I[+String(wire).slice(-1) - 1] || 0 : 0;
   },
   beep() { Sound.beep(); },
   turnSel(c, i) { c.pos = i; this.addLog(`${c.legend} turned to ${c.positions[i]}`); },
@@ -522,6 +529,16 @@ const App = {
       this.addLog('⌨ Parameters changed: ' + ch.join(', '), 'work');
       this.say('Parameters saved to the drive.');
     };
+  },
+  setPlcCfg(c, cfg) {
+    const ch = Object.keys(cfg).filter(k => cfg[k] !== c.cfg[k]).map(k => `${k} ${c.cfg[k]} → ${cfg[k]}`);
+    if (!ch.length) return;
+    Object.assign(c.cfg, cfg);
+    for (const k in c.base) c.f['cfg_' + k] = c.cfg[k] !== c.base[k];
+    this.stats.lastRepair = this.sim.t; this.stats.verified = false; this.stats.repairs++;
+    if (this.def.progress) this.stats.prog0 = this.def.progress(this.sim);
+    this.addLog('💻 PLC analog setup changed: ' + ch.join(', '), 'work');
+    this.say('Analog configuration downloaded to the PLC.');
   },
   setParams(c) {
     for (const k in VFD_VALID) c.f['param_' + k] = !VFD_VALID[k](c.params[k]);
@@ -586,6 +603,7 @@ const App = {
     this.stats.lastRepair = this.sim.t;
     this.stats.verified = false;
     this.stats.repairs++;
+    if (this.def.progress) this.stats.prog0 = this.def.progress(this.sim);
     this.addLog('🔧 ' + label.replace(/<[^>]+>/g, ''), 'work');
   },
   replace(c) {
@@ -647,16 +665,25 @@ const App = {
       if (this.prevOn[c.id] !== undefined && this.prevOn[c.id] !== on) Sound.clunk();
       this.prevOn[c.id] = on;
     }
-    const mt = s.c[this.def.motor];
+    const mt = s.c[this.def.motor] || { state: 'off' };
     Sound.hum(mt.state === 'hum' ? 0.05 : mt.state === 'run' ? 0.012 : 0, mt.state === 'hum' ? 120 : 60 + 60 * (mt.speed || 1));
     s.events = [];
     // verification tracking
     const mtr = s.c[this.def.motor];
     const startHeld = (this.def.startPB || []).some(id => s.c[id].pressed);
-    if (mtr.state === 'run' && !startHeld) this.stats.runT += 0.1; else this.stats.runT = 0;
-    if (this.stats.runT >= 3 && !this.stats.verified && s.activeFaults().length === 0) {
-      this.stats.verified = true;
-      this.addLog('✔ Machine ran normally for 3 s after your repair', 'good');
+    if (this.def.progress) {
+      const p = this.def.progress(s);
+      if (this.stats.prog0 === undefined) this.stats.prog0 = p;
+      if (p > this.stats.prog0 && !this.stats.verified && s.activeFaults().length === 0) {
+        this.stats.verified = true;
+        this.addLog('✔ Machine completed a full cycle after your repair', 'good');
+      }
+    } else {
+      if (mtr && mtr.state === 'run' && !startHeld) this.stats.runT += 0.1; else this.stats.runT = 0;
+      if (this.stats.runT >= 3 && !this.stats.verified && s.activeFaults().length === 0) {
+        this.stats.verified = true;
+        this.addLog('✔ Machine ran normally for 3 s after your repair', 'good');
+      }
     }
     this.refreshScene();
     this.updateMeter();

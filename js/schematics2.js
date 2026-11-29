@@ -339,5 +339,103 @@ const SchematicsExtra = (function () {
     k.T(60, 820, 'Speed: fixed P1000 = 1 (P1001 = 45 Hz). Light curtain OSSDs feed both channels through the guard switch and E-stop.', 'sts', 'start');
     return k.segs;
   }
-  return { C, D, E, F, G: Gs };
+
+  /* ---------------- I: belt slip & air gate ---------------- */
+  function Is(svg, kit, titleBlock) {
+    const k = kit(svg); k.svgRef = svg;
+    const W = 1200, H = 900; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    titleBlock(k, W, H, 'CONVEYOR 5 — BELT SLIP & AIR GATE', 'E-801');
+    const X = [90, 140, 190];
+    feed(k, X);
+    X.forEach((x, i) => {
+      const n = i + 1;
+      k.L([[x, 200], [x, 290]], `F${n}.2`); k.wnv(x, 272, `2L${n}`);
+      k.contactV(x, 290, `M.L${n}`, `M.T${n}`); k.L([[x, 330], [x, 370]], `M.T${n}`);
+      k.heaterV(x, 370, `OL.L${n}`, `OL.T${n}`); k.L([[x, 410], [x, 470]], `OL.T${n}`);
+    });
+    k.T(52, 314, 'M1', 'st', 'end'); k.T(52, 394, 'OL1', 'st', 'end');
+    motor(k, 510, X);
+    const c = ct(k, 400, 220, 380);
+    const xl = 560, xr = 1150;
+    k.L([c.x1, [xl, c.x1[1]]], 'FU6.2');
+    rails(k, xl, xr, 340, 830, 'FU6.2', 'CT.X2', '1', '0');
+    k.L([c.x2, [c.x2[0], 320], [xr, 320], [xr, 340]], 'CT.X2');
+    rung(k, { n: 1, y: 380, x0: xl, lx: 1060, rx: xr, items: [
+      { s: 'pbnc', lab: 'E-STOP', a: 'ES.11', b: 'ES.12', sub: '11-12', w: '2' },
+      { s: 'pbnc', lab: 'STOP', a: 'STOP.1', b: 'STOP.2', sub: '1-2', w: '3' },
+      { s: 'pbno', lab: 'START', a: 'START.3', b: 'START.4', sub: '3-4', w: '4', tb: 1 },
+      { s: 'nc', lab: 'OL1', a: 'OL.95', b: 'OL.96', sub: '95-96', w: '5' },
+      { s: 'nc', lab: 'CR1', a: 'CR.11', b: 'CR.12', sub: '11-12', w: '6' }],
+      load: { s: 'coil', lab: 'M1', a: 'M.A1', ret: 'M.A2' },
+      seal: { from: 2, to: 2, item: { s: 'no', lab: 'M1', a: 'M.13', b: 'M.14', sub: '13-14' } } });
+    k.dot(1030, 380); k.L([[1030, 380], [1030, 480], [1047, 480]], 'TR.A1'); k.coil(1060, 480, 'TR1'); k.L([[1073, 480], [xr, 480]], 'TR.A2'); k.dot(xr, 480);
+    k.T(1060, 506, 'on-delay 4 s', 'sts');
+    rung(k, { n: 2, y: 560, x0: xl, lx: 1060, rx: xr, items: [
+      { s: 'no', lab: 'TR1', a: 'TR.15', b: 'TR.18', sub: '15-18 (timed)', w: '7' },
+      { s: 'nc', lab: 'ZSS', a: 'ZSS.1', b: 'ZSS.2', sub: 'open = moving', w: '8', tb: 1 }],
+      load: { s: 'coil', lab: 'CR1', a: 'CR.A1', ret: 'CR.A2' } });
+    k.dot(xl, 620); k.L([[xl, 620], [640, 620]], 'RESET.1'); k.pb(640, 620, 'SLIP RESET', 'RESET.1', 'RESET.2', true, '1-2');
+    k.L([[680, 620], [760, 620]], 'RESET.2'); k.wn(720, 620, '9'); k.tb(700, 620);
+    k.no(760, 620, 'CR1', 'CR.23', 'CR.24', '23-24 latch'); k.L([[800, 620], [940, 620], [940, 560]], 'CR.24'); k.dot(940, 560);
+    rung(k, { n: 3, y: 680, x0: xl, lx: 1060, rx: xr, items: [{ s: 'no', lab: 'M1', a: 'M.23', b: 'M.24', sub: '23-24', w: '10', tb: 1 }], load: { s: 'lamp', letter: 'G', lab: '', a: 'PLG.X1', ret: 'PLG.X2' } });
+    k.T(1110, 674, 'RUN', 'sts', 'start');
+    rung(k, { n: 4, y: 730, x0: xl, lx: 1060, rx: xr, items: [{ s: 'no', lab: 'CR1', a: 'CR.33', b: 'CR.34', sub: '33-34', w: '11', tb: 1 }], load: { s: 'lamp', letter: 'A', lab: '', a: 'PLA.X1', ret: 'PLA.X2' } });
+    k.T(1110, 724, 'SLIP', 'sts', 'start');
+    rung(k, { n: 5, y: 780, x0: xl, lx: 1060, rx: xr, items: [
+      { s: 'sel', lab: 'GATE (OPEN)', a: 'GATE.1', b: 'GATE.2', sub: '1-2', w: '12', tb: 1 },
+      { s: 'no', lab: 'PS1 ≥60psi', a: 'PS.1', b: 'PS.2', sub: 'air OK', w: '13', tb: 1 }],
+      load: { s: 'coil', lab: 'SOL', a: 'SOL.1', ret: 'SOL.2' } });
+    rung(k, { n: 6, y: 830, x0: xl, lx: 1060, rx: xr, items: [{ s: 'no', lab: 'LS1', a: 'LS.1', b: 'LS.2', sub: 'gate open', w: '14', tb: 1 }], load: { s: 'lamp', letter: 'W', lab: '', a: 'PLW.X1', ret: 'PLW.X2' } });
+    k.T(30, 760, 'Belt slip: TR1 starts with M1. If ZSS still sees no tail-pulley motion when TR1 times out,', 'sts', 'start');
+    k.T(30, 774, 'CR1 picks up, latches through SLIP RESET + CR1 23-24, opens 11-12 and stops M1.', 'sts', 'start');
+    return k.segs;
+  }
+
+  /* ---------------- H: heat press PLC I/O ---------------- */
+  function Hs(svg, kit, titleBlock) {
+    const k = kit(svg); k.svgRef = svg;
+    const W = 1200, H = 900; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    titleBlock(k, W, H, 'HEAT PRESS — PLC I/O', 'E-901');
+    const X = [90, 140, 190];
+    feed(k, X);
+    X.forEach((x, i) => { const n = i + 1; k.L([[x, 200], [x, 290]], `F${n}.2`); k.wnv(x, 272, `2L${n}`); k.contactV(x, 290, `HC.L${n}`, `HC.T${n}`); });
+    k.T(52, 314, 'HC1', 'st', 'end');
+    k.L([[90, 330], [90, 420], [120, 420]], 'HC.T1'); k.L([[140, 330], [140, 380], [240, 380], [240, 420], [200, 420]], 'HC.T2');
+    k.box(120, 408, 80, 24, ''); k.T(160, 424, 'HTR1 3 kW', 'sts'); k.tb(90, 380); k.wnv(90, 360, 'HT1'); k.wnv(240, 400, 'HT2');
+    const c = ct(k, 400, 200, 380);
+    k.L([c.x1, [500, c.x1[1]]], 'FU6.2'); k.box(500, 300, 80, 46, 'PS1'); k.T(540, 322, '24 VDC', 'sts');
+    k.L([c.x2, [c.x2[0], 336], [500, 336]], 'CT.X2');
+    k.L([[580, 310], [600, 310]], 'PSU.+V'); k.fuseH(600, 310, 'FU7', 'FU7.1', 'FU7.2'); k.L([[640, 310], [660, 310], [660, 860]], 'FU7.2'); k.wn(650, 300, '101');
+    k.L([[580, 336], [590, 336], [590, 880], [1160, 880]], 'PSU.-V'); k.T(600, 874, '0V / M / AI0– / RTD common', 'sts', 'start');
+    k.box(860, 380, 80, 420, ''); k.T(900, 372, 'PLC2 IN', 'stb2');
+    const ins = [
+      ['I0', 'pbno', 'START', 'START.3', 'START.4', '120'], ['I1', 'pbnc', 'STOP', 'STOP.1', 'STOP.2', '121'], ['I2', 'pbno', 'RESET', 'RESET.3', 'RESET.4', '122'],
+      ['I3', 'sens', 'PRX1 PNP', 'PRX.BN', 'PRX.BK', '123'], ['I4', 'no', 'RS1 retracted', 'RS1.1', 'RS1.2', '124'], ['I5', 'no', 'RS2 extended', 'RS2.1', 'RS2.2', '125'],
+      ['I6', 'no', 'PS1 ≥60 psi', 'PS.1', 'PS.2', '126'], ['I7', 'sens', 'PE-R through-beam', 'PER.BN', 'PER.BK', '127']];
+    ins.forEach(([inp, kind, lab, a, b, w], i) => {
+      const y = 405 + i * 50;
+      k.dot(660, y);
+      if (kind === 'sens') { k.L([[660, y], [700, y]], a); k.box(700, y - 12, 50, 24, ''); k.T(725, y + 4, 'BK', 'sts'); k.T(725, y - 16, lab, 'st'); k.L([[750, y], [860, y]], b); }
+      else { const it = { s: kind, lab, a, b }; k.L([[660, y], [700, y]], a); if (kind === 'pbno' || kind === 'pbnc') k.pb(700, y, lab, a, b, kind === 'pbnc'); else k.no(700, y, lab, a, b); k.L([[740, y], [860, y]], b); }
+      k.wn(800, y, w); k.tb(780, y); k.T(900, y + 4, inp, 'stb2');
+    });
+    k.box(990, 380, 70, 220, ''); k.T(1025, 372, 'PLC2 OUT', 'stb2');
+    k.T(1025, 400, 'L+ ← E-STOP (111)', 'sts');
+    [['Q0', 'SOL1 extend', '160'], ['Q1', 'HC1 coil', '161'], ['Q2', 'RUN light', '162'], ['Q3', 'FAULT light', '163']].forEach(([q, lab, w], i) => {
+      const y = 430 + i * 44; k.T(1025, y + 4, q, 'stb2'); k.L([[1060, y], [1110, y]], ['PLC.Q0', 'PLC.Q1', 'PLC.Q2', 'PLC.Q3'][i]); k.wn(1085, y, w); k.T(1114, y + 4, lab, 'sts', 'start');
+    });
+    // analog (drawn on the left, fed from the same +24 V field supply)
+    k.T(260, 600, 'ANALOG INPUTS', 'stb2', 'start');
+    k.L([[260, 640], [320, 640]], 'PT.+'); k.T(262, 632, '+24 (101)', 'sts', 'start');
+    k.box(320, 628, 46, 24, ''); k.T(343, 644, 'PT1', 'sts'); k.T(343, 622, '4-20 mA', 'sts');
+    k.L([[366, 640], [480, 640]], 'PT.-'); k.wn(420, 640, '130'); k.tb(400, 640);
+    k.box(480, 626, 70, 30, ''); k.T(515, 645, 'AI0+', 'stb2'); k.T(515, 672, '250 Ω → AI0– (0V)', 'sts');
+    k.box(480, 700, 70, 70, ''); k.T(515, 724, 'RTD+', 'stb2'); k.T(515, 760, 'RTD–', 'stb2');
+    k.L([[480, 720], [420, 720], [420, 736]], 'PLC.RTD+'); k.wn(450, 712, '140'); k.box(400, 736, 40, 24, ''); k.T(420, 752, 'PT100', 'sts');
+    k.L([[420, 760], [420, 770], [480, 770], [480, 760]], 'PLC.RTD-'); k.wn(455, 780, '141');
+    k.T(30, 820, 'Loop: +24 → PT1+ → PT1– → AI0+ → 250 Ω → 0V, so 4-20 mA = 1-5 V at the PLC.', 'sts', 'start');
+    k.T(30, 834, 'AI0 scaled 0-150 psi. AI1 = 2-wire PT100 (lead resistance adds to the reading).', 'sts', 'start');
+    return k.segs;
+  }
+  return { C, D, E, F, G: Gs, H: Hs, I: Is };
 })();

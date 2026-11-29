@@ -379,5 +379,123 @@ function buildMachineG() {
 }
 function wireColorG(n) { if (/^[23]\d\d$/.test(n) || n === '100') return '#1565c0'; if (n === '0V') return '#90caf9'; return wireColorA(n); }
 
-const MACHINES = { A: buildMachineA, B: buildMachineB, C: buildMachineC, D: buildMachineD, E: buildMachineE, F: buildMachineF, G: buildMachineG };
+
+/* ===================== MACHINE I: belt-slip protection & air gate (hard-wired) ===================== */
+function buildMachineI() {
+  const W = [];
+  powerSection(W);
+  chain(W, '1', 'FU6.2', 'TB.1a', 'M.23'); chain(W, '1', 'TB.1a', 'TR.15'); chain(W, '1', 'TB.1a', 'CR.33');
+  chain(W, '1', 'TB.1b', 'ES.11', 'RESET.1', 'GATE.1'); chain(W, '1', 'TB.1b', 'LS.1');
+  chain(W, '2', 'ES.12', 'STOP.1');
+  chain(W, '3', 'STOP.2', 'START.3', 'TB.3b'); chain(W, '3', 'TB.3a', 'M.13');
+  chain(W, '4', 'START.4', 'TB.4b'); chain(W, '4', 'TB.4a', 'M.14', 'OL.95');
+  chain(W, '5', 'OL.96', 'CR.11');
+  chain(W, '6', 'CR.12', 'M.A1', 'TR.A1');
+  chain(W, '7', 'TR.18', 'TB.7a'); chain(W, '7', 'TB.7b', 'ZSS.1');
+  chain(W, '8', 'ZSS.2', 'TB.8b'); chain(W, '8', 'TB.8a', 'CR.A1', 'CR.24');
+  chain(W, '9', 'RESET.2', 'TB.9b'); chain(W, '9', 'TB.9a', 'CR.23');
+  chain(W, '10', 'M.24', 'TB.10a'); chain(W, '10', 'TB.10b', 'PLG.X1');
+  chain(W, '11', 'CR.34', 'TB.11a'); chain(W, '11', 'TB.11b', 'PLA.X1');
+  chain(W, '12', 'GATE.2', 'TB.12b', 'PS.1');
+  chain(W, '13', 'PS.2', 'TB.13b'); chain(W, '13', 'TB.13a', 'SOL.1');
+  chain(W, '14', 'LS.2', 'TB.14b', 'PLW.X1');
+  chain(W, '0', 'CT.X2', 'TB.0a'); chain(W, '0', 'CT.X2', 'M.A2', 'TR.A2', 'CR.A2', 'SOL.2');
+  chain(W, '0', 'TB.0b', 'PLG.X2', 'PLA.X2', 'PLW.X2');
+  const comps = powerComps('120VAC').concat([
+    { id: 'TR', type: 'timer', x: 520, y: 340, label: 'TR1', preset: 4 },
+    { id: 'CR', type: 'relay', x: 620, y: 340, label: 'CR1' },
+    { id: 'SOL', type: 'solv', x: 745, y: 350, label: 'SOL1', volts: 120 },
+    { id: 'TB', type: 'tb', x: 40, y: 590, label: '', blocks: ['1', '3', '4', '7', '8', '9', '10', '11', '12', '13', '14', '0', 'T1', 'T2', 'T3'] },
+    { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'STOP', type: 'pb', kind: 'NC', legend: 'STOP', t: ['1', '2'], color: '#d32f2f' }, door(1, 0)),
+    Object.assign({ id: 'START', type: 'pb', kind: 'NO', legend: 'START', t: ['3', '4'], color: '#2e7d32' }, door(2, 0)),
+    Object.assign({ id: 'RESET', type: 'pb', kind: 'NC', legend: 'SLIP RESET', t: ['1', '2'], color: '#1565c0' }, door(3, 0)),
+    Object.assign({ id: 'GATE', type: 'sel', legend: 'DIVERTER GATE', positions: ['CLOSE', 'OPEN'], pos: 0, contacts: [{ t: ['1', '2'], on: ['OPEN'] }] }, door(0, 1)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'RUNNING', color: '#00e676', volts: 120 }, door(1, 1)),
+    Object.assign({ id: 'PLA', type: 'pilot', legend: 'BELT SLIP', color: '#ffab00', volts: 120 }, door(2, 1)),
+    Object.assign({ id: 'PLW', type: 'pilot', legend: 'GATE OPEN', color: '#fafafa', volts: 120 }, door(3, 1)),
+    { id: 'AIR', type: 'air', x: 975, y: 596, label: 'Air regulator' },
+    { id: 'PS', type: 'pswitch', x: 1085, y: 606, label: 'PS1', sp: 60 },
+    { id: 'GTE', type: 'gate', x: 1170, y: 598, label: 'Gate', valve: 'SOL' },
+    { id: 'LS', type: 'limit', x: 1330, y: 610, label: 'LS1', target: 'GTE' },
+    { id: 'ZSS', type: 'zss', x: 1405, y: 690, label: 'ZSS', conv: 'CONV' },
+    { id: 'CONV', type: 'conveyor', x: 1180, y: 760, w: 280, label: 'Conveyor 5', motor: 'MTR' },
+  ]);
+  const m = comps.find(c => c.id === 'MTR'); m.label = 'MTR1 Conveyor 5 motor'; m.y = 720;
+  return { id: 'I', name: 'Conveyor 5 — Belt-Slip Protection & Air Gate', dwg: 'E-801', comps, wires: W, layout: LAYOUT, wireColor: wireColorA, startPB: ['START'], motor: 'MTR', ds: 'DS', runLamp: 'PLG' };
+}
+
+/* ===================== MACHINE H: PLC heat press with analog sensors ===================== */
+const no = (tag) => ({ t: 'no', tag }), nc = (tag) => ({ t: 'nc', tag }), ser = (...items) => ({ t: 'ser', items }), par = (...items) => ({ t: 'par', items }), cmp = (tag, op, v) => ({ t: 'cmp', tag, op, v });
+const PROGRAM_H = [
+  { cmt: 'Run latch', logic: ser(par(no('I0.0'), no('Run')), no('I0.1'), nc('Fault')), out: { t: 'coil', tag: 'Run' } },
+  { cmt: 'Platen heater: on below 180 °C (and only if the RTD reading is sane)', logic: ser(no('Run'), cmp('AI1', '<', 180), cmp('AI1', '>', -50)), out: { t: 'coil', tag: 'Q0.1' } },
+  { cmt: 'Ready to press: hot, air OK (switch AND transmitter), part present, cylinder home, die area clear', logic: ser(no('Run'), cmp('AI1', '>=', 165), no('I0.6'), cmp('AI0', '>=', 60), no('I0.3'), no('I0.4'), no('I0.7'), nc('Q0.0')), out: { t: 'ton', tag: 'T1', pre: 1.0 } },
+  { cmt: 'Extend (press) — seals in until dwell is done; drops instantly if the die area is broken', logic: ser(par(no('T1.DN'), no('Q0.0')), nc('T2.DN'), no('I0.7'), no('Run')), out: { t: 'coil', tag: 'Q0.0' } },
+  { cmt: 'Dwell at full stroke', logic: ser(no('Q0.0'), no('I0.5')), out: { t: 'ton', tag: 'T2', pre: 1.0 } },
+  { cmt: 'Extend watchdog: commanded but extended switch not made in 3 s', logic: ser(no('Q0.0'), nc('I0.5')), out: { t: 'ton', tag: 'T3', pre: 3.0 } },
+  { cmt: 'Cycle counter', logic: no('T2.DN'), out: { t: 'ctu', tag: 'C1' } },
+  { cmt: 'Fault latch: extend timeout, RTD out of range (open/short), or air transmitter below 4 mA; cleared by RESET', logic: ser(par(no('T3.DN'), cmp('AI1', '>', 400), cmp('AI1', '<', -50), cmp('AI0', '<', -5), no('Fault')), nc('I0.2')), out: { t: 'coil', tag: 'Fault' } },
+  { cmt: 'Green RUN light', logic: no('Run'), out: { t: 'coil', tag: 'Q0.2' } },
+  { cmt: 'Red FAULT light', logic: no('Fault'), out: { t: 'coil', tag: 'Q0.3' } },
+];
+const TAGS_H = {
+  'I0.0': 'START_PB', 'I0.1': 'STOP_PB_OK', 'I0.2': 'RESET_PB', 'I0.3': 'PART_PRESENT_PRX', 'I0.4': 'CYL_RETRACTED', 'I0.5': 'CYL_EXTENDED', 'I0.6': 'AIR_PS_OK', 'I0.7': 'DIE_AREA_CLEAR',
+  'Q0.0': 'SOL_EXTEND', 'Q0.1': 'HEATER_CONTACTOR', 'Q0.2': 'RUN_LIGHT', 'Q0.3': 'FAULT_LIGHT', AI0: 'AIR_PSI (4-20 mA)', AI1: 'PLATEN_TEMP_C (RTD)', Run: 'Run', Fault: 'Fault', T1: 'T1_READY_DELAY', T2: 'T2_DWELL', T3: 'T3_EXTEND_WATCHDOG', C1: 'C1_CYCLES',
+};
+function buildMachineH() {
+  const W = [];
+  feedAndCT(W);
+  for (const i of [1, 2, 3]) chain(W, `2L${i}`, `F${i}.2`, `HC.L${i}`);
+  chain(W, 'HT1', 'HC.T1', 'TB.HT1a'); chain(W, 'HT1', 'TB.HT1b', 'HTR.1');
+  chain(W, 'HT2', 'HC.T2', 'TB.HT2a'); chain(W, 'HT2', 'TB.HT2b', 'HTR.2');
+  chain(W, '1', 'FU6.2', 'PSU.L'); chain(W, '0', 'CT.X2', 'PSU.N');
+  chain(W, '100', 'PSU.+V', 'PLC.24V'); chain(W, '100', 'PSU.+V', 'FU7.1', 'FU8.1');
+  chain(W, 'GND', 'PSU.-V', 'GND.G2');
+  chain(W, '0V', 'PSU.-V', 'PLC.0V', 'PLC.M', 'PLC.AI0-', 'HC.A2', 'SOL.2', 'TB.0Va');
+  chain(W, '0V', 'TB.0Vb', 'PLG.X2', 'PLR.X2'); chain(W, '0V', 'TB.0Vb', 'PRX.BU', 'PEE.BU', 'PER.BU');
+  chain(W, '101', 'FU7.2', 'TB.101a'); chain(W, '101', 'TB.101b', 'START.3', 'STOP.1', 'RESET.3');
+  chain(W, '101', 'TB.101b', 'PRX.BN', 'PEE.BN', 'PER.BN', 'RS1.1', 'RS2.1', 'PS.1', 'PT.+');
+  chain(W, '110', 'FU8.2', 'TB.110a'); chain(W, '110', 'TB.110b', 'ES.11');
+  chain(W, '111', 'ES.12', 'TB.111b'); chain(W, '111', 'TB.111a', 'PLC.L+');
+  [['120', 'START.4', 'I0'], ['121', 'STOP.2', 'I1'], ['122', 'RESET.4', 'I2'], ['123', 'PRX.BK', 'I3'], ['124', 'RS1.2', 'I4'], ['125', 'RS2.2', 'I5'], ['126', 'PS.2', 'I6'], ['127', 'PER.BK', 'I7']]
+    .forEach(([n, from, inp]) => { chain(W, n, from, `TB.${n}b`); chain(W, n, `TB.${n}a`, `PLC.${inp}`); });
+  chain(W, '130', 'PT.-', 'TB.130b'); chain(W, '130', 'TB.130a', 'PLC.AI0+');
+  chain(W, '140', 'PLC.RTD+', 'TB.140a'); chain(W, '140', 'TB.140b', 'RTD.1');
+  chain(W, '141', 'RTD.2', 'TB.141b'); chain(W, '141', 'TB.141a', 'PLC.RTD-');
+  chain(W, '160', 'PLC.Q0', 'SOL.1'); chain(W, '161', 'PLC.Q1', 'HC.A1');
+  chain(W, '162', 'PLC.Q2', 'TB.162a'); chain(W, '162', 'TB.162b', 'PLG.X1');
+  chain(W, '163', 'PLC.Q3', 'TB.163a'); chain(W, '163', 'TB.163b', 'PLR.X1');
+  const comps = baseComps().filter(c => !['OL', 'MTR'].includes(c.id)).concat([
+    { id: 'FU7', type: 'fuse', x: 800, y: 105, label: 'FU7', rating: '2A', small: true },
+    { id: 'FU8', type: 'fuse', x: 855, y: 105, label: 'FU8', rating: '3A', small: true },
+    { id: 'PSU', type: 'psu', x: 30, y: 330, label: 'PS1' },
+    { id: 'PLC', type: 'plc2', x: 160, y: 330, label: 'PLC2', program: PROGRAM_H },
+    { id: 'HC', type: 'contactor', x: 520, y: 330, label: 'HC1', coil: '24VDC' },
+    { id: 'SOL', type: 'solv', x: 750, y: 350, label: 'SOL1', volts: 24 },
+    { id: 'TB', type: 'tb', x: 30, y: 590, label: '', blocks: ['101', '110', '111', '120', '121', '122', '123', '124', '125', '126', '127', '130', '140', '141', '162', '163', '0V', 'HT1', 'HT2'] },
+    { id: 'GND', type: 'gnd', x: 660, y: 616, label: 'GND' },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'STOP', type: 'pb', kind: 'NC', legend: 'STOP', t: ['1', '2'], color: '#d32f2f' }, door(1, 0)),
+    Object.assign({ id: 'START', type: 'pb', kind: 'NO', legend: 'START', t: ['3', '4'], color: '#2e7d32' }, door(2, 0)),
+    Object.assign({ id: 'RESET', type: 'pb', kind: 'NO', legend: 'FAULT RESET', t: ['3', '4'], color: '#1565c0' }, door(3, 0)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'RUNNING', color: '#00e676', volts: 24 }, door(1, 1)),
+    Object.assign({ id: 'PLR', type: 'pilot', legend: 'FAULT', color: '#ff1744', volts: 24 }, door(2, 1)),
+    { id: 'AIR', type: 'air', x: 975, y: 600, label: 'Air regulator' },
+    { id: 'PS', type: 'pswitch', x: 975, y: 712, label: 'PS1', sp: 60 },
+    { id: 'PT', type: 'ptx', x: 1050, y: 712, label: 'PT1' },
+    { id: 'PRESS', type: 'press', x: 1225, y: 640, label: 'Heat press', valve: 'SOL', heater: 'HTR' },
+    { id: 'RS1', type: 'reed', x: 1120, y: 600, label: 'RS1', press: 'PRESS', at: 'ret' },
+    { id: 'RS2', type: 'reed', x: 1170, y: 600, label: 'RS2', press: 'PRESS', at: 'ext' },
+    { id: 'HTR', type: 'heater', x: 1120, y: 660, label: 'HTR1' },
+    { id: 'RTD', type: 'rtd', x: 1120, y: 720, label: 'RTD1', press: 'PRESS' },
+    { id: 'PRX', type: 'sens3', x: 1120, y: 840, label: 'PRX1', kind: 'prox', press: 'PRESS' },
+    { id: 'PEE', type: 'emit', x: 980, y: 840, label: 'PE-E' },
+    { id: 'PER', type: 'sens3', x: 1045, y: 840, label: 'PE-R', kind: 'perx', emitter: 'PEE', press: 'PRESS' },
+  ]);
+  return { id: 'H', name: 'Heat Press Cell — PLC with Analog Sensors', dwg: 'E-901', comps, wires: W, layout: LAYOUT, wireColor: wireColorB, startPB: ['START'], ds: 'DS', tags: TAGS_H, progress: (s) => s.c.PRESS.cycles, runLamp: 'PLG' };
+}
+
+const MACHINES = { A: buildMachineA, B: buildMachineB, C: buildMachineC, D: buildMachineD, E: buildMachineE, F: buildMachineF, G: buildMachineG, H: buildMachineH, I: buildMachineI };
 if (typeof module !== 'undefined') module.exports = { MACHINES, PROGRAM_B, TAGS_B };
