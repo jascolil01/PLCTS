@@ -61,8 +61,8 @@ const App = {
   /* ================= Scenario start ================= */
   start(id, random, opts) {
     opts = opts || {};
-    const sc = opts.tutorial ? TUTORIAL : SCENARIOS.find(s => s.id === id);
-    this.sc = sc; this.random = random;
+    const sc = opts.sc || (opts.tutorial ? TUTORIAL : SCENARIOS.find(s => s.id === id));
+    this.sc = sc; this.random = random; this.opts = opts;
     this.level = LEVELS.find(l => l.id === sc.level);
     this.def = MACHINES[sc.machine]();
     this.sim = new Sim(this.def);
@@ -70,10 +70,13 @@ const App = {
     for (let i = 0; i < 10; i++) this.sim.step(0.1);
     if (sc.after) { sc.after(this.sim); for (let i = 0; i < 3; i++) this.sim.step(0.1); }
     this.sim.events = [];
+    this.initFaults = this.sim.activeFaults();
     this.tool = 'hand';
     this.meter = { mode: 'VAC', red: null, black: null, next: 'red' };
     this.clamp = null;
+    this.clampMode = this.clampMode || 'AC';
     this.rot = [];
+    if (this.resetTools) this.resetTools();
     this.ncvt = null;
     this.prevOn = {};
     this.live = false;
@@ -90,8 +93,8 @@ const App = {
     this.coach = null;
     $('#menu-screen').hidden = true;
     $('#game').hidden = false;
-    const lbl = opts.tutorial ? 'Tutorial' : opts.daily ? 'Daily challenge' : this.level.name;
-    $('#sc-title').innerHTML = `<span class="badge" style="background:${opts.tutorial ? '#00acc1' : this.level.color}">${lbl}</span> ${random ? 'Work order #' + (4000 + hashStr(sc.id + dayKey()) % 999) : sc.title} <span class="mach">— ${this.def.name}</span>`;
+    const lbl = opts.label || (opts.tutorial ? 'Tutorial' : opts.daily ? 'Daily challenge' : this.level.name);
+    $('#sc-title').innerHTML = `<span class="badge" style="background:${opts.color || (opts.tutorial ? '#00acc1' : this.level.color)}">${lbl}</span> ${random ? 'Work order #' + (4000 + hashStr(sc.id + dayKey()) % 999) : sc.title} <span class="mach">— ${this.def.name}</span>`;
     $('#wo-text').textContent = sc.wo;
     $('#hints').innerHTML = '';
     $('#btn-hint').textContent = `💡 Hint (−${this.level.hintCost} pts) · ${sc.hints.length} left`;
@@ -116,7 +119,9 @@ const App = {
     this.stop();
     this.timer = setInterval(() => this.tick(), 100);
     const firstHelp = () => { if (!store.get('helpSeen', false)) { this.showHelp(); store.set('helpSeen', true); } };
+    if (this.onStart) this.onStart(opts);
     if (this.tutorial) this.startCoach();
+    else if (opts.drill) this.startDrillUI();
     else this.ppeBriefing(firstHelp);
   },
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; Sound.hum(0); },
@@ -264,6 +269,7 @@ const App = {
   hidePopup() { $('#popup').style.display = 'none'; },
 
   compMenu(c, e) {
+    if (this.onCompTool && this.onCompTool(c, e)) return;
     const T = TYPES[c.type];
     const items = [{ label: '🔍 Inspect', run: () => { this.did.inspect.add(c.id); this.say(T.inspect(c, this.sim)); } }];
     if (T.menu) for (const it of T.menu(c, this)) {
@@ -298,15 +304,15 @@ const App = {
       if (this.rot.length === 3) { this.rot.logged = false; this.did.rot.push(this.rot.map(t => this.nodeKey(t))); }
       this.drawProbes();
     } else if (this.tool === 'clamp') {
-      const w = this.wireAt[id];
-      if (w !== undefined && /^(\d?L\d|T\d|HT\d)$/.test(w)) {
-        this.clamp = { id, phase: +w.slice(-1) - 1, wire: w };
+      this.pickConductor(id, e, (seg) => {
+        const w = this.sim.wires[seg].n;
+        this.clamp = { id, seg, wire: w };
         this.did.clamp.add(w);
-        this.addLog(`Clamp placed on wire ${w}`);
-      } else {
-        this.say('The clamp meter measures motor current. Clamp it around one of the motor power conductors (wires L1-L3, 1L1-1L3, 2L1-2L3, 3L1-3L3 or T1-T3).');
-      }
-      this.drawProbes();
+        this.addLog(`Clamp placed on wire ${w} at ${this.shortTerm(id)}`);
+        this.drawProbes();
+      });
+    } else if (this.onTermTool && this.onTermTool(id, e)) {
+      /* handled by thermal camera / power-quality meter / loop calibrator */
     } else {
       const items = [
         { label: '✋ Tug test the wire', run: () => this.tug(id) },
@@ -362,6 +368,7 @@ const App = {
     if (s.c.VFD && s.c.VFD.fault) why.push('the VFD is still faulted');
     if (s.c.GS && !s.c.GS.door) why.push('the guard door is open');
     if (s.c.HOA && s.c.HOA.positions[s.c.HOA.pos] !== 'AUTO') why.push('the H-O-A switch is not back in AUTO');
+    if (s.cal) why.push('the loop calibrator is still connected (field wires lifted)');
     return why;
   },
   shortTerm(id) { const p = this.termPos[id]; if (!p) return id; return `${p.c.label || p.c.legend || p.c.id} ${p.c.type === 'tb' ? p.n.slice(0, -1) + (p.n.endsWith('a') ? '(panel)' : '(field)') : p.n}`; },
@@ -373,12 +380,17 @@ const App = {
     const help = {
       hand: 'Hand: click components to inspect/operate/replace. Click a terminal to tug-test, re-terminate or replace a wire. Press & hold buttons on the operator station.',
       meter: 'Multimeter: click a terminal to place the selected probe (red → black). V~ is high-impedance; LoZ loads the circuit to kill ghost voltage; MΩ is a 500 V insulation test (de-energized only!).',
-      clamp: 'Clamp meter: click a motor power conductor (L/T wires) to read its current.',
+      clamp: 'Clamp meter: click any terminal, then pick the conductor to clamp around. Reads AC or DC amps on power, control and 24 V wiring — find what is drawing too much current.',
+      thermal: 'Thermal camera: the panel is shown in infrared. Hot connections, overloaded parts and dragging motors glow. Click a spot for its temperature.',
+      pq: 'Power-quality meter: clip L1, L2, L3 (click three terminals). Shows line voltages, unbalance, frequency, distortion and a waveform, and records the lowest voltage (sags) while you operate the machine.',
+      cal: 'Loop calibrator: MEASURE breaks into a 4-20 mA loop to read the current. SIMULATE replaces a transmitter, RTD or thermocouple (click it) or sources a signal straight into a PLC analog input.',
       ncvt: 'Non-contact "tick" tester: click a terminal. It beeps near AC voltage — but it can be fooled by ghost voltage and never detects DC. Use it as a quick check, then confirm with your meter.',
       rot: 'Phase rotation meter: click three terminals in order for clips L1, L2, L3 to read phase presence and rotation (1-2-3 = clockwise/ABC).',
     };
     $('#tool-help').textContent = help[t];
-    $('#aux-clamp').hidden = t === 'ncvt' || t === 'rot';
+    $('#aux-clamp').hidden = t === 'ncvt' || t === 'rot' || ['thermal', 'pq', 'cal'].includes(t);
+    ['thermal', 'pq', 'cal'].forEach(k => { $('#aux-' + k).hidden = t !== k; });
+    if (this.svg) this.drawThermal && this.drawThermal();
     $('#aux-ncvt').hidden = t !== 'ncvt';
     $('#aux-rot').hidden = t !== 'rot';
   },
@@ -415,6 +427,7 @@ const App = {
       const p = this.termPos[this.clamp.id];
       el('ellipse', { cx: p.x, cy: p.y + (p.y > 500 ? -14 : 14), rx: 16, ry: 9, fill: 'none', stroke: '#fbc02d', 'stroke-width': 5 }, g);
     }
+    if (this.drawToolMarks) this.drawToolMarks(g);
   },
 
   /* ================= Meter reading ================= */
@@ -491,15 +504,31 @@ const App = {
     }
     // clamp
     if (this.clamp) {
-      const I = this.clampAmps(this.sim, this.clamp.wire) * (1 + (Math.random() - 0.5) * 0.01);
-      $('#clamp-val').textContent = I < 0.05 ? '0.0' : I.toFixed(1);
+      const v = this.sim.segAmps(this.clamp.seg);
+      const dc = this.clampMode === 'DC';
+      const I = (dc ? v.dc : v.ac) * (1 + (Math.random() - 0.5) * 0.01);
+      $('#clamp-val').textContent = this.fmtAmps(I);
       $('#clamp-where').textContent = 'on wire ' + this.clamp.wire;
+      if (!this.clamp.logged && this.sim.t - (this.clamp.t || 0) > 0.3) { this.clamp.logged = true; this.addLog(`Clamp on wire ${this.clamp.wire} (${this.shortTerm(this.clamp.id)}): <b>${this.fmtAmps(I)} ${dc ? 'A⎓' : 'A~'}</b>`, 'reading'); }
     } else { $('#clamp-val').textContent = '- -'; $('#clamp-where').textContent = 'not clamped'; }
+    $('#clamp-unit').textContent = this.clampMode === 'DC' ? 'A⎓' : 'A~';
+    if (this.updateTools) this.updateTools();
   },
-  clampAmps(s, wire) {
-    if (/^HT\d$/.test(wire)) { const h = s.c.HTR; return h && !h.f.open ? s.vac('HTR.1', 'HTR.2') / 77 : 0; }
-    const mtr = s.c[s.def.motor];
-    return mtr ? mtr.I[+String(wire).slice(-1) - 1] || 0 : 0;
+  fmtAmps(I) { const a = Math.abs(I); return a < 0.0005 ? '0.000' : a < 1 ? I.toFixed(3) : a < 10 ? I.toFixed(2) : I.toFixed(1); },
+  // current in the conductor landed on a terminal (expert path / tests)
+  clampAmps(s, wireOrTerm) {
+    let segs = String(wireOrTerm).includes('.') ? s.segsAt(wireOrTerm) : [];
+    if (!segs.length) { const i = s.wires.findIndex(w => w.n === wireOrTerm); if (i >= 0) segs = [i]; }
+    return segs.length ? s.segAmps(segs[segs.length - 1]).ac : 0;
+  },
+  pickConductor(id, e, cb) {
+    const segs = this.sim.segsAt(id);
+    if (!segs.length) { this.say('No wire is landed on that terminal.'); return; }
+    if (segs.length === 1) { cb(segs[0]); return; }
+    this.popup(e || { clientX: innerWidth / 2, clientY: innerHeight / 2 }, `${this.shortTerm(id)} — two conductors are landed here. Which one?`, segs.map(i => {
+      const w = this.sim.wires[i], other = w.a === id ? w.b : w.a;
+      return { label: `Wire ${w.n} → toward ${this.shortTerm(other)}`, run: () => cb(i) };
+    }));
   },
   beep() { Sound.beep(); },
   turnSel(c, i) { c.pos = i; this.addLog(`${c.legend} turned to ${c.positions[i]}`); },
@@ -714,17 +743,20 @@ const App = {
       for (const v of st.safety) { const pen = /verify/.test(v) ? 50 : 150; items.push([`Safety: ${v}`, -pen]); score -= pen; }
       if (st.ohmLive) { const v = Math.min(3, st.ohmLive) * 25; items.push([`Ohms on an energized circuit ×${st.ohmLive}`, -v]); score -= v; }
       if (st.liveUsed) { items.push(['Used live-voltage overlay', -100]); score -= 100; }
+      const forced = s.list.filter(c => c.forces && Object.keys(c.forces).length);
+      if (forced.length) { items.push(['Left PLC I/O forces installed', -100]); score -= 100; }
+      if (st.writeup && st.writeup.pen) { items.push([`Repair report: ${st.writeup.wrong} wrong answer(s)`, -st.writeup.pen]); score -= st.writeup.pen; }
       if (st.ppe && st.ppe.pen) { items.push([`PPE: ${st.ppe.notes.length} issue(s)`, -st.ppe.pen]); score -= st.ppe.pen; }
       if (st.loto && st.loto.pen) { items.push([`LOTO checklist: ${st.loto.notes.length} issue(s)`, -st.loto.pen]); score -= st.loto.pen; }
       if (fixed && !st.verified) { items.push(['Did not verify the machine runs after the repair', -100]); score -= 100; }
       if (!fixed) score = 0;
       score = Math.max(0, score);
       const stars = !fixed ? 0 : score >= 850 ? 3 : score >= 600 ? 2 : 1;
-      if (fixed && !this.tutorial) {
+      if (fixed && !this.tutorial && !this.sc.combo) {
         const best = store.get('best', {});
         if (!best[this.sc.id] || best[this.sc.id].score < score) { best[this.sc.id] = { score, stars }; store.set('best', best); }
       }
-      if (!this.tutorial) this.recordJob({ id: this.sc.id, fixed, score, time: el_, safety: st.safety.length + (st.ohmLive ? 1 : 0) + (st.ppe && st.ppe.pen ? 1 : 0), hints: st.hints, unneeded: st.parts.filter(p => !p.needed).length, daily: this.daily });
+      if (!this.tutorial && !this.opts.drill) this.recordJob({ id: this.sc.id, fixed, score, time: el_, safety: st.safety.length + (st.ohmLive ? 1 : 0) + (st.ppe && st.ppe.pen ? 1 : 0), hints: st.hints, unneeded: st.parts.filter(p => !p.needed).length, daily: this.daily });
       const xp = this.computeExpert(this.sc);
       const partsCost = st.parts.reduce((a, p) => a + p.cost, 0);
       $('#modal').innerHTML = `<div class="modal-card">
@@ -741,9 +773,11 @@ const App = {
         <div class="modal-btns"><button class="btn" id="m-retry">Retry this scenario</button><button class="btn primary" id="m-menu">Back to scenarios</button></div></div>`;
       $('#modal').style.display = 'flex';
       const xb = $('#m-xp'); if (xb) xb.onclick = () => this.showExpertOnPanel(xp, () => { this.drawProbes(); $('#modal').style.display = 'flex'; });
-      $('#m-retry').onclick = () => { $('#modal').style.display = 'none'; this.start(this.sc.id, this.random, { daily: this.daily, tutorial: this.tutorial }); };
+      $('#m-retry').onclick = () => { $('#modal').style.display = 'none'; this.start(this.sc.id, this.random, Object.assign({}, this.opts, { daily: this.daily, tutorial: this.tutorial })); };
       $('#m-menu').onclick = () => { $('#modal').style.display = 'none'; this.showMenu(); };
+      if (this.afterComplete) this.afterComplete({ fixed, score, time: el_, parts: partsCost, stars });
     };
+    if (fixed && this.needWriteup && this.needWriteup()) { this.showWriteup(() => this.complete()); return; }
     if (!fixed) {
       $('#modal').innerHTML = `<div class="modal-card"><h2>Close out the work order?</h2><p>The machine doesn't look ready yet${notReady.length ? ' — ' + notReady.join(', ') : ''}. If it isn't actually fixed and ready to run, you'll get 0 points and see the answer. Did you test-run it?</p>
         <div class="modal-btns"><button class="btn" id="m-cancel">Keep troubleshooting</button><button class="btn danger" id="m-go">Close it out anyway</button></div></div>`;
@@ -759,7 +793,8 @@ const App = {
         <li><b>Read the work order</b> and reproduce the problem: press START/STOP on the operator station (press and hold works like a real button).</li>
         <li><b>Open the Prints tab.</b> Follow the circuit on the schematic. Wire numbers on the print match the ferrule tags on the wires in the panel.</li>
         <li><b>Multimeter (M):</b> choose V~, V⎓ or Ω, then click two terminals. Red probe first, black second. Walk the circuit and find where voltage stops.</li>
-        <li><b>Clamp meter (C):</b> click a motor power conductor to read amps — great for single-phasing and stalls.</li>
+        <li><b>Clamp meter (C):</b> click any terminal and pick the conductor to read AC or DC amps — motor leads, feeders, coils, heaters, 24 V circuits. Great for single-phasing, stalls and anything drawing too much current.</li>
+        <li><b>Thermal camera, power-quality meter, loop calibrator:</b> see hot connections, record voltage sags and unbalance, and measure or simulate 4-20 mA / RTD / thermocouple signals.</li>
         <li><b>More tools:</b> the meter's <b>LoZ</b> mode kills ghost voltage, <b>MΩ</b> is a 500 V megger for insulation (locked out only). The <b>tick tester</b> beeps near AC voltage, and the <b>rotation meter</b> checks phase sequence. On a contactor, <b>Hand → push armature in</b> (locked out) lets you ohm-check its contacts.</li>
         <li><b>PLC / VFD:</b> click "Go online" on the PLC or the drive's keypad to see logic, I/O, parameters and fault history.</li>
         <li><b>Hand (H):</b> click a component to inspect, reset or replace it; click a terminal to tug-test or re-terminate.</li>

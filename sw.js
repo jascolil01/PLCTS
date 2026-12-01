@@ -1,0 +1,18 @@
+/* Offline support: network-first (always fresh when online), cached copy when offline */
+const CACHE = 'plcts-v1';
+const ASSETS = ['./', 'index.html', 'manifest.json', 'css/style.css', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  ...['svg', 'solver', 'components', 'components2', 'components3', 'components4', 'components5', 'components6', 'components7', 'audio', 'sim', 'machines', 'machines2', 'scenarios', 'scenarios2',
+    'schematics', 'schematics2', 'schematics3', 'plcview', 'paths', 'paths2', 'app', 'app2', 'app3', 'library', 'home', 'modes', 'learn'].map(f => `js/${f}.js`)];
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null)))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
+  e.respondWith(fetch(e.request).then(r => {
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return r;
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+});

@@ -23,13 +23,15 @@ class Sim {
     this.hiR = new Map();        // high-resistance (loose/corroded) connection at a terminal: term -> ohms           // conductors shorted together: [termA, termB]
     this.ghost = false;          // capacitive coupling between conductors in the door cable
     this.swapped = false;        // two motor leads swapped
+    this.lifted = new Set();     // terminals whose field wires were lifted for a calibrator
+    this.cal = null;             // loop calibrator connection {id, ch, val}
     this.t = 0;
     this.events = [];
     this.solve();
   }
   event(msg) { this.events.push(msg); }
   wireNum(t) { return this.wireByTerm[t]; }
-  termOpen(t) { if (this.loose.has(t)) return true; const i = this.inter.get(t); return !!(i && i.open); }
+  termOpen(t) { if (this.loose.has(t) || this.lifted.has(t)) return true; const i = this.inter.get(t); return !!(i && i.open); }
   wireOK(w) { return !this.termOpen(w.a) && !this.termOpen(w.b); }
   swapLeads(a, b) {
     for (const w of this.wires) {
@@ -40,8 +42,10 @@ class Sim {
     for (const w of this.wires) { this.wireByTerm[w.a] = w.n; this.wireByTerm[w.b] = w.n; }
     this.swapped = !this.swapped;
   }
-  common(E) {
-    for (const w of this.wires) if (this.wireOK(w)) {
+  common(E, skip) {
+    for (let i = 0; i < this.wires.length; i++) {
+      const w = this.wires[i];
+      if (i === skip || !this.wireOK(w)) continue;
       const r = (this.hiR.get(w.a) || 0) + (this.hiR.get(w.b) || 0);
       E.push(r ? { k: 'R', a: w.a, b: w.b, r } : { k: 'S', a: w.a, b: w.b });
     }
@@ -49,12 +53,41 @@ class Sim {
     for (const [t, r] of this.leaks) E.push({ k: 'R', a: t, b: 'GND', r });
     for (const [a, b] of this.bridges) E.push({ k: 'S', a, b });
   }
-  elements() {
+  compElements(E) {
+    for (const c of this.list) {
+      const T = TYPES[c.type];
+      if (this.cal && this.cal.id === c.id && T.calEls) T.calEls(c, E, this, this.cal);
+      else T.elements(c, E, this);
+    }
+  }
+  elements(skip) {
     const E = [];
-    for (const c of this.list) TYPES[c.type].elements(c, E, this);
-    this.common(E);
+    this.compElements(E);
+    this.common(E, skip);
     if (this.ghost && this.def.ghost) for (const t of this.def.ghost.terms) E.push({ k: 'R', a: t, b: this.def.ghost.src, r: 5e6 });
     return E;
+  }
+  // wire segments landed on a terminal
+  segsAt(t) { const r = []; this.wires.forEach((w, i) => { if (w.a === t || w.b === t) r.push(i); }); return r; }
+  // current in one wire segment (clamp meter / loop calibrator in series). Loads use their
+  // real running current (motors, drives) and the control transformer reflects its load.
+  segAmps(i) {
+    if (!this._amp || this._amp.t !== this.t) this._amp = { t: this.t, m: new Map() };
+    if (this._amp.m.has(i)) return this._amp.m.get(i);
+    const w = this.wires[i];
+    let v = { ac: 0, dc: 0 };
+    if (w && this.wireOK(w)) {
+      this.clampMode = true;
+      const E = this.elements(i);
+      this.clampMode = false;
+      const r = (this.hiR.get(w.a) || 0) + (this.hiR.get(w.b) || 0) + 1e-4;
+      E.push({ k: 'R', a: w.a, b: w.b, r });
+      const ac = Solver.voltages(E, 'ac', { refl: true }), dc = Solver.voltages(E, 'dc', { refl: true });
+      const x = ac.v(w.a), y = ac.v(w.b);
+      v = { ac: Math.hypot(x[0] - y[0], x[1] - y[1]) / r, dc: (dc.v(w.a)[0] - dc.v(w.b)[0]) / r };
+    }
+    this._amp.m.set(i, v);
+    return v;
   }
   ohmElements() {
     const E = [];
@@ -66,6 +99,13 @@ class Sim {
     const E = this.elements();
     this.ac = Solver.voltages(E, 'ac');
     this.dc = Solver.voltages(E, 'dc');
+    // a 2-wire loop simulator needs ~8 V of loop power; with less it can't regulate
+    const cal = this.cal;
+    if (cal && cal.loop && !cal.starved) {
+      const c = this.c[cal.id], T = TYPES[c.type];
+      const [p, m] = T.loop;
+      if (this.vdc(P(c, p), P(c, m)) < 8) { cal.starved = true; this.solve(); }
+    }
   }
   vac(a, b) { const x = this.ac.v(a), y = this.ac.v(b); return Math.hypot(x[0] - y[0], x[1] - y[1]); }
   vdc(a, b) { return this.dc.v(a)[0] - this.dc.v(b)[0]; }

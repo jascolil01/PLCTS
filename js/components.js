@@ -565,7 +565,9 @@ const PLCLogic = {
     }
     return false;
   },
-  scan(prog, tags, timers) {
+  scan(prog, tags, timers, forces) {
+    const fk = forces ? Object.keys(forces) : [];
+    for (const k of fk) if (/^I/.test(k)) tags[k] = forces[k];
     for (const r of prog) {
       const v = this.ev(r.logic, tags);
       if (r.out.t === 'coil') tags[r.out.tag] = v;
@@ -579,6 +581,7 @@ const PLCLogic = {
         tags[r.out.tag + '.CU'] = v;
       }
     }
+    for (const k of fk) if (!/^I/.test(k)) tags[k] = forces[k];
   },
   tick(prog, timers, dt) {
     for (const r of prog) if (r.out.t === 'ton') {
@@ -608,7 +611,7 @@ TYPES.plc = {
     if (!pw) { c.tags = {}; c.timers = {}; }
     else {
       inp.forEach((v, i) => c.tags['I0.' + i] = !!v);
-      PLCLogic.scan(c.program, c.tags, c.timers);
+      PLCLogic.scan(c.program, c.tags, c.timers, c.forces);
     }
     const out = [0, 1, 2].map(i => (pw && c.tags['Q0.' + i]) ? 1 : 0);
     const changed = pw !== c.powered || out.some((v, i) => v !== c.out[i]);

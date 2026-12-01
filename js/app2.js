@@ -74,14 +74,14 @@ Object.assign(App, {
     return s;
   },
   computeExpert(sc) {
-    const steps = (EXPERT[sc.id] || []).map(x => this.parseStep(x));
+    const steps = (sc.expert || EXPERT[sc.id] || []).map(x => this.parseStep(x));
     for (const st of steps) {
       const conds = st.conds ? st.conds.split(',') : [];
       st.condText = conds.map(c => CONDWORDS(c)).join(', ');
       try {
         const s = this.expertSim(sc, conds);
         if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG'].includes(st.mode)) st.reading = this.measure(s, st.mode, st.a, st.b);
-        else if (st.mode === 'CLAMP') { st.reading = this.clampAmps(s, s.wireNum(st.a) || '').toFixed(1) + ' A'; }
+        else if (st.mode === 'CLAMP') { st.reading = this.fmtAmps(this.clampAmps(s, st.a)) + ' A'; }
         else if (st.mode === 'ROT') st.reading = this.rotText(s, st.a.split(','));
         else if (st.mode === 'INSPECT') st.reading = '';
         else if (st.mode === 'TUG') st.reading = '';
