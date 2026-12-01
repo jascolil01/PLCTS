@@ -106,7 +106,7 @@ TYPES.xfmr = {
   elements(c, E) {
     if (c.f.openPrimary) return;
     E.push({ k: 'R', a: P(c, 'H1'), b: P(c, 'H2'), r: 1500 });
-    E.push({ k: 'E', a: P(c, '_x'), b: P(c, 'X2'), cp: P(c, 'H1'), cn: P(c, 'H2'), g: c.f.tap600 ? 0.2 : 0.25 });
+    E.push({ k: 'E', a: P(c, '_x'), b: P(c, 'X2'), cp: P(c, 'H1'), cn: P(c, 'H2'), g: (c.ratio || 0.25) * (c.f.tap600 ? 0.8 : 1) });
     E.push({ k: 'R', a: P(c, '_x'), b: P(c, 'X1'), r: 0.3 });
   },
   ohms(c, E) {
@@ -119,10 +119,10 @@ TYPES.xfmr = {
     el('rect', { x: 30, y: 38, width: 90, height: 52, rx: 6, fill: '#b87333', stroke: '#6d3f15' }, g);
     txt(g, 75, 18, c.label);
     el('rect', { x: 18, y: 98, width: 114, height: 34, rx: 2, fill: '#eceff1' }, g);
-    txt(g, 75, 111, 'PRI 480V  H1-H2', 'tiny-dark');
-    txt(g, 75, 125, 'SEC 120V  X1-X2  150VA', 'tiny-dark');
+    txt(g, 75, 111, `PRI ${c.pri || '480V'}  H1-H2`, 'tiny-dark');
+    txt(g, 75, 125, `SEC ${c.sec || '120V'}  X1-X2  ${c.va || '150VA'}`, 'tiny-dark');
   },
-  inspect: (c) => `${c.label}: control power transformer, multi-tap primary (480 V or 600 V), 120 V secondary (X1-X2), 150 VA. X2 is bonded to ground. ` +
+  inspect: (c) => c.pri ? `${c.label}: control transformer, ${c.pri} primary (H1-H2), ${c.sec} secondary (X1-X2), ${c.va}. X2 (C) is bonded to ground.${c.f.openPrimary ? ' The windings smell burnt.' : ''}` : `${c.label}: control power transformer, multi-tap primary (480 V or 600 V), 120 V secondary (X1-X2), 150 VA. X2 is bonded to ground. ` +
     (c.f.tap600 ? 'The H1 primary lead is landed on the 600 V tap — on a 480 V supply that gives only about 96 V out.' : 'The primary is connected on the 480 V taps.'),
   menu: (c, app) => [{ label: 'Move primary lead to the 480 V tap', repair: true, run: () => { const was = c.f.tap600; c.f.tap600 = false; app.say(was ? 'You move the H1 lead from the 600 V tap to the 480 V tap. The secondary should now be ~120 V.' : 'It was already on the 480 V tap.'); } }],
   part: 'control transformer', cost: 240,
@@ -142,7 +142,7 @@ TYPES.contactor = {
   dc: (c) => c.coil === '24VDC',
   elements(c, E) {
     const dc = this.dc(c);
-    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? 0.4 : dc ? 48 : 300 });
+    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? (c.coil === '24VAC' ? 0.08 : 0.4) : dc ? 48 : c.coil === '24VAC' ? (c.f.wrongCoil ? 300 : 60) : 300 });
     this.contacts(c, E);
   },
   contacts(c, E) {
@@ -154,10 +154,10 @@ TYPES.contactor = {
     }
   },
   ohms(c, E) {
-    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? 0.4 : this.dc(c) ? 48 : 46 });
+    if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.f.coilShort ? 0.4 : this.dc(c) ? 48 : c.coil === '24VAC' ? (c.f.wrongCoil ? 46 : 9) : 46 });
     this.contacts(c, E);
   },
-  rated(c) { return c.f.wrongCoil ? 480 : this.dc(c) ? 24 : 120; },
+  rated(c) { return c.coil === '24VAC' ? (c.f.wrongCoil ? 120 : 24) : c.f.wrongCoil ? 480 : this.dc(c) ? 24 : 120; },
   settle(c, s) {
     const dc = this.dc(c), rated = this.rated(c);
     const v = dc ? s.vdc(P(c, 'A1'), P(c, 'A2')) : s.vac(P(c, 'A1'), P(c, 'A2'));
@@ -186,13 +186,18 @@ TYPES.contactor = {
     txt(g, 162, 138, 'aux contacts', 'clbl tiny');
   },
   refresh(c) {
-    c._coilT.textContent = 'Coil ' + (c.f.wrongCoil ? '480VAC' : c.coil);
+    c._coilT.textContent = 'Coil ' + (c.f.wrongCoil ? (c.coil === '24VAC' ? '120VAC' : '480VAC') : c.coil);
     const on = c.on || c.f.welded || c.manual;
     c._ind.setAttribute('y', on ? 88 : 76);
     c._ind.setAttribute('fill', on ? '#43a047' : '#9e9e9e');
     c._indT.textContent = on ? 'PULLED IN' : 'OFF';
   },
-  inspect: (c) => `${c.label}: 3-pole contactor, coil ${c.f.wrongCoil ? '480VAC (!)' : c.coil}.${c.chatter ? ' It is CHATTERING — buzzing loudly and slamming in and out.' : ''} The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.mechJam ? ' The mechanical interlock lever is jammed in the "partner closed" position — this contactor physically can\'t close, and its coil hums loudly when energized.' : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.`,
+  inspect: (c, sim) => `${c.label}: ${c.poles === 2 ? '2' : '3'}-pole contactor, coil ${c.f.wrongCoil ? (c.coil === '24VAC' ? '120VAC (!)' : '480VAC (!)') : c.coil}.${c.chatter ? ' It is CHATTERING — buzzing loudly and slamming in and out.' : ''} The indicator shows it is ${c.on || c.f.welded ? 'PULLED IN (contacts closed)' : 'NOT pulled in (contacts open)'}.${c.f.welded && !c.on ? ' Odd — the armature is in even though the coil isn\'t energized.' : ''} Aux contacts: ${TYPES.contactor.aux(c).map(([a, b, nc]) => `${a}-${b} ${nc ? 'NC' : 'NO'}`).join(', ')}.${c.mech ? ` Mechanically interlocked with ${c.mech}.` : ''}${c.f.mechJam ? ' The mechanical interlock lever is jammed in the "partner closed" position — this contactor physically can\'t close, and its coil hums loudly when energized.' : ''}${c.f.ilk ? ' Looking closely: the mechanical interlock lever on this side is SNAPPED OFF, and the 21-22 interlock contact looks burned and stuck.' : ''} No visible damage from the outside.${TYPES.contactor.blockedHum(c, sim) ? ' Its coil is energized but the armature can\'t close — it buzzes loudly.' : ''}`,
+  blockedHum(c, s) {
+    if (!s || c.on || c.f.welded || c.f.coilOpen) return false;
+    const v = TYPES.contactor.dc(c) ? s.vdc(P(c, 'A1'), P(c, 'A2')) : s.vac(P(c, 'A1'), P(c, 'A2'));
+    return v > 0.75 * TYPES.contactor.rated(c);
+  },
   update(c, s, dt) {
     if (c.chatter) { c.chT = (c.chT || 0) - dt; if (c.chT <= 0) { c.on = !c.on; c.chT = 0.1 + Math.random() * 0.15; } }
   },
@@ -217,9 +222,9 @@ TYPES.overload = {
   ohms(c, E) { this.contacts(c, E); },
   update(c, s, dt) {
     const m = s.c[c.motor];
-    const I = m ? Math.max(...m.I) : 0;
-    const r = I / (c.f.lowSetting ? 2.5 : c.FLA);
-    if (r > 1.15) c.heat += dt * (r * r - 1.3) / 140;
+    const I = m ? Math.max(...((c.wind === 2 ? m.I2 : m.I) || [0])) : 0;
+    const r = I / (c.f.lowSetting ? (c.lowVal || 2.5) : c.FLA);
+    if (r > 1.15) c.heat += dt * (r * r - 1.3) / 140 * (c.k || 1);
     else c.heat = Math.max(0, c.heat - dt * 0.08);
     if (c.heat >= 1) {
       c.heat = 1;
@@ -247,13 +252,13 @@ TYPES.overload = {
     txt(g, 140, 140, '95-96 NC  97-98 NO', 'clbl tiny');
   },
   refresh(c) {
-    c._dial.textContent = `SET ${c.f.lowSetting ? 2.5 : c.FLA} A`;
+    c._dial.textContent = `SET ${c.f.lowSetting ? (c.lowVal || 2.5) : c.FLA} A`;
     c._flag.setAttribute('fill', c.tripped ? '#ff9800' : '#616161');
     c._flagT.textContent = c.tripped ? 'TRIPPED' : 'OK';
   },
-  inspect: (c) => `${c.label}: thermal overload relay. The FLA dial is set at ${c.f.lowSetting ? 2.5 : c.FLA} A. Trip flag: ${c.tripped ? 'TRIPPED' + (c.heat > 0.6 ? ' — the relay is still hot and won\'t reset yet' : ' — it has cooled and can be reset') : 'not tripped'}. 95-96 is the NC control contact, 97-98 the NO alarm contact.`,
+  inspect: (c) => `${c.label}: thermal overload relay. The FLA dial is set at ${c.f.lowSetting ? (c.lowVal || 2.5) : c.FLA} A${c.note ? ' ' + c.note : ''}. Trip flag: ${c.tripped ? 'TRIPPED' + (c.heat > 0.6 ? ' — the relay is still hot and won\'t reset yet' : ' — it has cooled and can be reset') : 'not tripped'}. 95-96 is the NC control contact, 97-98 the NO alarm contact.`,
   menu: (c, app) => [{ label: 'Press RESET', run: () => app.resetOL(c) },
-    { label: `Set FLA dial to motor nameplate (${c.FLA} A)`, repair: true, run: () => { const was = c.f.lowSetting; c.f.lowSetting = false; app.say(was ? `You turn the FLA dial from 2.5 A up to ${c.FLA} A to match the motor nameplate.` : `The dial was already at ${c.FLA} A.`); } }],
+    { label: `Set FLA dial to ${c.FLA} A ${c.dialWhy || '(motor nameplate)'}`, repair: true, run: () => { const was = c.f.lowSetting; c.f.lowSetting = false; app.say(was ? `You turn the FLA dial from ${c.lowVal || 2.5} A to ${c.FLA} A ${c.dialWhy || 'to match the motor nameplate'}.` : `The dial was already at ${c.FLA} A.`); } }],
   part: 'overload relay', cost: 120,
 };
 

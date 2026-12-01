@@ -489,5 +489,5 @@ const SchematicsExtra = (function () {
     k.T(30, 804, 'Faults: no flow 5 s, either transmitter below 4 mA, discharge above 120 psi.', 'sts', 'start');
     return k.segs;
   }
-  return { C, D, E, F, G: Gs, H: Hs, I: Is, J: Js };
+  return { C, D, E, F, G: Gs, H: Hs, I: Is, J: Js, _h: { feed, motor, ct, rung, rails, draw } };
 })();

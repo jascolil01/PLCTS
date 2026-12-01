@@ -395,3 +395,5 @@ body.drill .ferrule-txt { display: none; }
 .qp.dbl { border-color: #ab47bc; } .qp.shf { border-color: #e53935; } .qp.drl { border-color: #00897b; } .qp.lrn { border-color: #5c6bc0; } .qp.bld { border-color: #00acc1; }
 @media (max-width: 700px) { .op-q, .drill-pick { grid-template-columns: 1fr; } }
 .pg-bk .btn { text-transform: none; letter-spacing: 0; }
+.tstat-big { font: 700 22px ui-monospace, monospace; fill: #b9f6ca; }
+.tstat-sm { font: 600 8.5px ui-monospace, monospace; fill: #b9f6ca; }

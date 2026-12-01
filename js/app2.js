@@ -12,9 +12,10 @@ const CONDWORDS = (c, def) => {
   if (k === 'sel') return 'selector in RUN';
   if (k === 'box') return 'carton at the photo-eye';
   if (k === 'estop') return 'E-stop pressed';
+  if (k === 'set') { const [lhs, val] = v.split('='); return `${lhs.replace('.', ' ')} set to ${val}`; }
   return c;
 };
-const MODEWORDS = { VAC: 'V~', VDC: 'V⎓', OHM: 'Ω', LOZ: 'LoZ V~', MEG: 'Megger', CLAMP: 'Clamp', ROT: 'Rotation', INSPECT: 'Inspect', TUG: 'Tug test' };
+const MODEWORDS = { CAP: 'µF', VAC: 'V~', VDC: 'V⎓', OHM: 'Ω', LOZ: 'LoZ V~', MEG: 'Megger', CLAMP: 'Clamp', ROT: 'Rotation', INSPECT: 'Inspect', TUG: 'Tug test' };
 
 Object.assign(App, {
   /* ---------- measurement helpers shared with the expert path ---------- */
@@ -25,6 +26,7 @@ Object.assign(App, {
     if (mode === 'LOZ') return fmtV(sim.vacLoaded(a, b, 3000)) + ' V~';
     const live = sim.vac(a, b) > 1.5 || Math.abs(sim.vdc(a, b)) > 1.5;
     if (live) return 'VOLT ⚠';
+    if (mode === 'CAP') { const uf = this.capBetween(sim, a, b); return uf === null ? 'OL' : uf.toFixed(1) + ' µF'; }
     const r = sim.ohms(a, b);
     if (mode === 'MEG') return !isFinite(r) || r > 2e9 ? '>2000 MΩ' : (r / 1e6).toFixed(2) + ' MΩ';
     if (!isFinite(r) || r > 40e6) return 'OL';
@@ -69,6 +71,7 @@ Object.assign(App, {
       else if (k === 'sel') { const [id, pos] = v.split('='); s.c[id].pos = +pos; settle = 30; }
       else if (k === 'box') s.c.CONV.box = 0.85;
       else if (k === 'estop') s.c.ES.pressed = true;
+      else if (k === 'set') { const [lhs, val] = v.split('='); const [id, prop] = lhs.split('.'); s.c[id][prop] = isNaN(+val) ? val : +val; settle = Math.max(settle, 40); }
     }
     st(settle);
     return s;
@@ -80,7 +83,7 @@ Object.assign(App, {
       st.condText = conds.map(c => CONDWORDS(c)).join(', ');
       try {
         const s = this.expertSim(sc, conds);
-        if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG'].includes(st.mode)) st.reading = this.measure(s, st.mode, st.a, st.b);
+        if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG', 'CAP'].includes(st.mode)) st.reading = this.measure(s, st.mode, st.a, st.b);
         else if (st.mode === 'CLAMP') { st.reading = this.fmtAmps(this.clampAmps(s, st.a)) + ' A'; }
         else if (st.mode === 'ROT') st.reading = this.rotText(s, st.a.split(','));
         else if (st.mode === 'INSPECT') st.reading = '';
@@ -97,7 +100,7 @@ Object.assign(App, {
   },
   userDid(st) {
     const k = (x) => this.nodeKey(x);
-    if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG'].includes(st.mode)) {
+    if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG', 'CAP'].includes(st.mode)) {
       const fam = (m) => (m === 'LOZ' ? 'VAC' : m);
       return (this.readings || []).some(r => fam(r.mode) === fam(st.mode) &&
         ((k(r.a) === k(st.a) && k(r.b) === k(st.b)) || (k(r.a) === k(st.b) && k(r.b) === k(st.a))));
@@ -110,7 +113,7 @@ Object.assign(App, {
   },
   stepLabel(st) {
     const n = (t) => this.shortTerm(t);
-    if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG'].includes(st.mode)) return `<b>${MODEWORDS[st.mode]}</b> ${n(st.a)} → ${n(st.b)}`;
+    if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG', 'CAP'].includes(st.mode)) return `<b>${MODEWORDS[st.mode]}</b> ${n(st.a)} → ${n(st.b)}`;
     if (st.mode === 'CLAMP') return `<b>Clamp</b> wire ${this.wireAt[st.a]}`;
     if (st.mode === 'ROT') return `<b>Rotation</b> ${st.a.split(',').map(n).join(' / ')}`;
     if (st.mode === 'INSPECT') { const c = this.sim.c[st.a]; return `<b>Inspect</b> ${c ? (c.label || c.legend || c.id) : st.a}`; }
@@ -135,7 +138,7 @@ Object.assign(App, {
     steps.forEach((st, i) => {
       const n = i + 1;
       const P = (t) => this.termPos[t];
-      if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG'].includes(st.mode) && P(st.a) && P(st.b)) {
+      if (['VAC', 'VDC', 'OHM', 'LOZ', 'MEG', 'CAP'].includes(st.mode) && P(st.a) && P(st.b)) {
         el('line', { x1: P(st.a).x, y1: P(st.a).y, x2: P(st.b).x, y2: P(st.b).y, stroke: '#7c4dff', 'stroke-width': 3, 'stroke-dasharray': '7 5', opacity: 0.85 }, g);
         for (const t of [st.a, st.b]) el('circle', { cx: P(t).x, cy: P(t).y, r: 10, fill: 'none', stroke: '#7c4dff', 'stroke-width': 3 }, g);
         badge(P(st.a).x + 16, P(st.a).y - 16, n);
@@ -154,7 +157,7 @@ Object.assign(App, {
 
   /* ---------- arc flash label & PPE ---------- */
   drawArcLabel(g) {
-    const lg = el('g', { class: 'clickable', transform: 'translate(722,770)' }, g);
+    const lg = el('g', { class: 'clickable', transform: `translate(${(this.def.arcPos || [722, 770]).join(',')})` }, g);
     el('rect', { width: 186, height: 112, rx: 3, fill: '#fff', stroke: '#e65100', 'stroke-width': 3 }, lg);
     el('rect', { width: 186, height: 22, fill: '#ff6d00' }, lg);
     txt(lg, 93, 15, '⚠ WARNING', 'arc-h');

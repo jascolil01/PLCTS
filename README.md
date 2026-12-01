@@ -23,7 +23,7 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 ## What's on the home page
 
 - **Guided tutorial** that walks you through a full job step by step
-- **Random fault** from all 82 scenarios, and a **daily challenge** that's the same for everyone each day
+- **Random fault** from every scenario, and a **daily challenge** that's the same for everyone each day
 - **Component of the day** (33 components) with how it works, common failures, how to test it, a YouTube link and a "try a fault" button. Pin a specific video by setting `video` on an entry in `js/library.js`
 - **Progress**: per-level completion, badges and a weak-spots report (saved in your browser)
 
@@ -34,7 +34,12 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 | Multimeter | V AC, V DC, Ω/continuity, LoZ (ghost voltage), MΩ 500 V insulation test |
 | Tick tester | Non-contact AC voltage detector (fooled by ghost voltage, blind to DC) |
 | Rotation meter | Phase presence and 1-2-3 / 3-2-1 sequence |
-| Clamp meter | Motor current per phase — spot single-phasing and stalls |
+| Clamp meter | AC/DC amps on any conductor (motor leads, feeders, coils, heaters, 24 V circuits) |
+| Thermal camera | Infrared view of the panel: hot connections, overloaded parts, dragging motors |
+| Power-quality meter | Line voltages, unbalance, frequency, THD, waveform and a sag recorder |
+| Loop calibrator | Measure 4-20 mA in series, simulate transmitters/RTDs/thermocouples, source into PLC inputs |
+| µF (on the multimeter) | Capacitor test for run capacitors |
+| PLC forcing | Force inputs/outputs from the online view (−100 if you leave one in) |
 | Hand | Inspect, operate, reset, replace parts, tug-test and re-terminate wires |
 | Disconnect | Turn off and apply your lock & tag (LOTO) |
 | Prints | Schematic with wire numbers that match the ferrule tags in the panel |
@@ -42,7 +47,7 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## Difficulty levels
 
-200 scenarios, 25 in each level:
+250 scenarios, 25 in each level:
 
 - **Beginner** – lamps, fuses, E-stops, limit switches, air supply, sensor basics; live-voltage prints and cheap hints
 - **Intermediate** – contacts, seal-in circuits, loose wiring, timers, relays, solenoid valves, pressure switches
@@ -52,6 +57,13 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 - **Safety Circuits** – light curtains, guard switches, pull-cords, safety relays, redundant contactors, Safe Torque Off
 - **VFDs** – fault codes, parameters, braking resistor, cooling, encoder, motor thermistor
 - **Tough Calls** – intermittents, ghost voltage, noise, thermocouples, wet insulation, reversed rotation
+- **Motor Starters** – wye-delta (star-delta) and two-speed, two-winding starters
+- **HVAC/R** – split-system air conditioner: thermostat, 24 V controls, run capacitor, PSC compressor and fans, pressure switches, refrigerant gauges
+
+Other ways to play: **Double trouble** (two faults at once), **Breakdown shift** (three calls with a downtime bill),
+**print-reading drills**, a **scenario builder** with share links, an **operator interview** and a graded **repair report**.
+The **Learn** page has theory primers and field calculators. The site installs as an offline app, and progress can be
+backed up and restored.
 
 Every job starts with a PPE briefing from the panel's arc flash label, and locking out walks you through a LOTO checklist. After each job you see the **expert path**: the measurements an experienced tech would take, with the real readings, compared against yours and drawable on the panel.
 

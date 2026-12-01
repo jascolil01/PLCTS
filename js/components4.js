@@ -173,9 +173,9 @@ TYPES.relay = {
       if (cl && !c.f['c' + a]) E.push(R ? { k: 'R', a: P(c, a), b: P(c, b), r: 0.1 } : { k: 'S', a: P(c, a), b: P(c, b) });
     }
   },
-  elements(c, E) { if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: 2400 }); this.contacts(c, E); },
+  elements(c, E) { if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: c.coilV === 24 ? 120 : 2400 }); this.contacts(c, E); },
   ohms(c, E) { if (!c.f.coilOpen) E.push({ k: 'R', a: P(c, 'A1'), b: P(c, 'A2'), r: 900 }); this.contacts(c, E, true); },
-  settle(c, s) { const v = s.vac(P(c, 'A1'), P(c, 'A2')); let on = c.on; if (!on && v > 90) on = true; else if (on && v < 54) on = false; if (c.f.coilOpen) on = false; if (on !== c.on) { c.on = on; return true; } return false; },
+  settle(c, s) { const k = (c.coilV || 120) / 120; const v = s.vac(P(c, 'A1'), P(c, 'A2')); let on = c.on; if (!on && v > 90 * k) on = true; else if (on && v < 54 * k) on = false; if (c.f.coilOpen) on = false; if (c.f.weld) on = true; if (on !== c.on) { c.on = on; return true; } return false; },
   render(c, g) {
     box(g, 100, 150, '#cfd8dc', '#607d8b');
     el('rect', { x: 14, y: 28, width: 72, height: 80, rx: 4, fill: '#b3e5fc66', stroke: '#90a4ae' }, g);
@@ -184,7 +184,7 @@ TYPES.relay = {
     txt(g, 50, 74, '11-12 NC', 'tiny-dark'); txt(g, 50, 86, '23-24 · 33-34 NO', 'tiny-dark');
   },
   refresh(c) { setLed(c._led, c.on, '#ff1744'); },
-  inspect: (c) => `${c.label}: control relay, 120 VAC coil. Contacts 11-12 NC, 23-24 and 33-34 NO. It is ${c.on ? 'ENERGIZED (LED on)' : 'not energized'}.`,
+  inspect: (c) => `${c.label}: control relay, ${c.coilV || 120} VAC coil.${c.f.weld ? ' The armature is stuck in even with the coil off.' : ''} Contacts 11-12 NC, 23-24 and 33-34 NO. It is ${c.on ? 'ENERGIZED (LED on)' : 'not energized'}.`,
   part: 'control relay', cost: 70,
 };
 
