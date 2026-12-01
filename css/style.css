@@ -400,3 +400,11 @@ body.drill .ferrule-txt { display: none; }
 .ctl-pv { font: 700 24px ui-monospace, monospace; fill: #ff5252; }
 .ctl-sv { font: 700 13px ui-monospace, monospace; fill: #69f0ae; }
 .oven-t { font: 700 16px sans-serif; fill: #fff; }
+.gen-st { font: 700 12px ui-monospace, monospace; fill: #69f0ae; }
+.gen-v { font: 700 11px ui-monospace, monospace; fill: #ffd740; }
+.gen-a { font: 600 10px ui-monospace, monospace; fill: #90caf9; }
+.net-view { padding: 10px 14px; }
+.net-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.net-t th, .net-t td { border-bottom: 1px solid #2c3640; padding: 4px 6px; text-align: left; }
+.net-t td.ok { color: #69f0ae; } .net-t td.bad { color: #ff8a80; font-weight: 700; }
+.hmi-t { font: 700 14px sans-serif; fill: #e3f2fd; } .hmi-s { font: 600 10px sans-serif; fill: #90caf9; }

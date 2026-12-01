@@ -121,7 +121,7 @@ Object.assign(App, {
 
   /* ---------- PLC forcing ---------- */
   forcePlc(tag) {
-    const c = this.sim.list.find(x => x.type === 'plc' || x.type === 'plc2');
+    const c = this.sim.list.find(x => x.type === 'plc' || x.type === 'plc2' || x.type === 'cpu');
     if (!c || !/^(I|Q)\d/.test(tag)) return;
     if (!c.powered) { this.say('The PLC is offline — no power.'); return; }
     const f = c.forces || (c.forces = {});
@@ -252,6 +252,35 @@ Object.assign(App, {
       const c = s.c[s.cal.id];
       if (c) { const sz = TYPES[c.type].size(c); el('rect', { x: c.x - 6, y: c.y - 6, width: sz.w + 12, height: sz.h + 12, rx: 8, fill: 'none', stroke: '#ff8f00', 'stroke-width': 4, 'stroke-dasharray': '8 5' }, g); txt(g, c.x + sz.w / 2, c.y - 12, '🎛 CALIBRATOR', 'probe-lbl', { stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke' }); }
     }
+  },
+});
+Object.assign(App, {
+  /* ---------- network diagnostics (laptop on switch port 5) ---------- */
+  netView() {
+    const s = this.sim; if (!s.net) return;
+    let box = document.getElementById('net-view');
+    if (!box) { box = document.createElement('div'); box.id = 'net-view'; box.className = 'net-view'; $('#tab-plc').insertBefore(box, $('#plc-view')); box.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-ping]'); if (b) this.ping(b.dataset.ping); }); }
+    if (this._netT && s.t - this._netT < 0.5) return; this._netT = s.t;
+    const sw = s.c.SW, devs = [['PLC', 'PLC1 CPU', NET.plcIP], ['VFD', 'VFD1 drive', NET.vfdIP], ['RIO', 'RIO-1 remote I/O', NET.rioIP], ['HMI', 'HMI-1 panel', NET.hmiIP]];
+    const stat = { VFD: s.net.vfd, RIO: s.net.rio, HMI: s.net.hmi, PLC: s.c.PLC.pw ? (s.c.PLC.f.progMode ? 'PROGRAM mode' : 'RUN') : 'no power' };
+    this.netErr = this.netErr || {};
+    for (const [id] of devs) { const n = s.c[id]; if (n && n.err) this.netErr[id] = (this.netErr[id] || 0) + Math.round(n.err * 40 * Math.random()); }
+    box.innerHTML = `<h3>🌐 Network diagnostics <span class="small">(laptop on SW1 port 5 · 192.168.1.50)</span></h3>
+      <table class="net-t"><tr><th>Device</th><th>Drawing IP</th><th>Switch port</th><th>Link</th><th>CRC errors</th><th>PLC connection</th><th></th></tr>
+      ${devs.map(([id, name, ip]) => { const n = s.c[id]; const ok = /^(ok|RUN)$/.test(stat[id]); return `<tr><td>${name}</td><td>${ip}</td><td>${n.port || '--'}${n.vlan === 'office' ? ' (OFFICE VLAN)' : ''}</td><td class="${n.link ? 'ok' : 'bad'}">${n.link ? '100 Mb ✓' : 'down'}</td><td>${this.netErr[id] || 0}</td><td class="${ok ? 'ok' : 'bad'}">${stat[id]}</td><td><button class="btn tiny" data-ping="${ip}">ping</button></td></tr>`; }).join('')}
+      </table>
+      <p class="small">Switch SW1: ${sw.pw && !sw.f.dead ? `powered · ports 1-4 control VLAN, 6 office VLAN${sw.f.portOff ? ` · <b>port ${sw.offPort} administratively DISABLED</b>` : ''}${s.net.storm ? ' · <b style="color:#ff8a80">broadcast storm: 98 % utilization</b>' : ''}` : '<b>no response</b>'}</p>`;
+  },
+  ping(ip) {
+    const s = this.sim, sw = s.c.SW;
+    const hits = s.list.filter(n => n.ip !== undefined && n.pw && n.link && n.vlan === 'ctrl' && n.curIP() === ip);
+    let r;
+    if (!sw.pw || sw.f.dead) r = 'Request timed out (no link to the switch).';
+    else if (s.net.storm) r = 'Reply… timed out… reply… (very slow, 60 % loss — network storm)';
+    else if (!hits.length) r = 'Request timed out — nothing on the control network answers at ' + ip;
+    else if (hits.length > 1) r = `Replies from TWO different MAC addresses (${hits.map(h => h.label).join(' and ')}) — duplicate IP!`;
+    else { const e = hits[0].err; r = e ? `Reply from ${ip}: ${Math.round(e * 100)} % packet loss, time 1-40 ms (errors on the link)` : `Reply from ${ip}: time <1 ms, 0 % loss`; }
+    this.addLog(`ping ${ip}: ${r}`, 'reading'); this.say(`<b>ping ${ip}</b><br>${r}`);
   },
 });
 window.addEventListener('DOMContentLoaded', () => App.initTools());

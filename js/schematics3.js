@@ -291,5 +291,74 @@
     return k.segs;
   }
 
-  Object.assign(SchematicsExtra, { K, L, M, N, Q });
+  /* ---------------- O: generator + ATS ---------------- */
+  function O(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1300, 880, 'STANDBY GENERATOR & ATS', 'E-1101');
+    const X = [90, 140, 190], XG = [470, 520, 570];
+    feed(k, X); k.T(140, 16, 'UTILITY', 'stb2');
+    X.forEach((x, i) => { k.L([[x, 200], [x, 330]], `F${i + 1}.2`); k.wnv(x, 300, `2L${i + 1}`); k.T(x, 344, 'N' + (i + 1), 'sts'); });
+    // generator
+    k.S('circle', { cx: 520, cy: 80, r: 34 }); k.T(520, 76, 'GEN-1', 'stb2'); k.T(520, 92, '150 kW', 'sts');
+    XG.forEach((x, i) => { k.L([[x, 114], [x, 160]], `GEN.G${i + 1}`); k.wnv(x, 140, `GL${i + 1}`); k.discV(x, 160, `GCB.L${i + 1}`, `GCB.T${i + 1}`); k.L([[x, 204], [x, 330]], `GCB.T${i + 1}`); k.wnv(x, 300, `EL${i + 1}`); k.T(x, 344, 'E' + (i + 1), 'sts'); });
+    k.S('line', { x1: 450, y1: 184, x2: 590, y2: 184, 'stroke-dasharray': '4 3' }); k.T(605, 188, 'GEN CB', 'st', 'start');
+    // ATS
+    k.box(60, 350, 540, 120, ''); k.T(330, 372, 'ATS-1  automatic transfer switch', 'stb2');
+    k.T(330, 392, 'NORMAL ← mechanically interlocked → EMERGENCY', 'sts');
+    [0, 1, 2].forEach(i => { const x = 230 + i * 50; k.L([[x, 470], [x, 560]], `ATS.T${i + 1}`); k.wnv(x, 520, 'T' + (i + 1)); k.T(x, 484, 'T' + (i + 1), 'sts'); });
+    k.T(330, 440, 'senses N1-N2-N3 · start contact S1-S2', 'sts');
+    k.box(200, 560, 160, 50, ''); k.T(280, 590, 'MTR1 exhaust fan 5 HP', 'sts');
+    // control / aux
+    const c = ct(k, 780, 220, 760);
+    k.L([c.x1, [880, c.x1[1]], [880, 420]], 'FU6.2'); k.wn(860, c.x1[1], '1');
+    k.box(860, 420, 140, 50, ''); k.T(930, 440, 'CHG-1 charger', 'sts'); k.T(930, 456, '120 VAC → 13.6 VDC', 'sts');
+    k.dot(880, 380); k.L([[880, 380], [1060, 380], [1060, 420]], 'BH.1'); k.box(1020, 420, 100, 50, ''); k.T(1070, 448, 'block heater', 'sts');
+    k.L([[930, 470], [930, 540]], 'CHG.+'); k.box(880, 540, 100, 40, ''); k.T(930, 565, 'BAT 12 V', 'sts');
+    k.L([[980, 560], [1100, 560], [1100, 620]], 'BAT.+'); k.T(1040, 552, 'B+ to generator', 'sts');
+    k.box(700, 640, 520, 110, '');
+    k.T(960, 662, 'GENERATOR CONTROL (12 VDC from the battery)', 'stb2');
+    k.T(720, 686, '• OFF / AUTO / RUN. In AUTO it starts when S1-S2 closes (from the ATS).', 'sts', 'start');
+    k.T(720, 704, '• Cranks 3 × 3 s, then OVERCRANK. Shutdowns: low oil, low fuel, high coolant temp.', 'sts', 'start');
+    k.T(720, 722, '• ATS: TDES 1 s · TDNE 3 s · TDEN 5 s · TDEC 5 s. Emergency OK ≥ 430 V and ≥ 58 Hz.', 'sts', 'start');
+    k.T(720, 740, '• LOCKOUT: utility disconnect AND generator control OFF (second source)!', 'sts', 'start');
+    k.L([[110, 470], [110, 500], [700, 500]], 'ATS.S1'); k.wn(400, 500, 'RS1'); k.T(705, 504, '→ GEN S1', 'sts', 'start');
+    k.L([[140, 470], [140, 520], [160, 520]], 'ATS.S2'); k.T(150, 536, 'RS2 → GEN S2', 'sts', 'start');
+    return k.segs;
+  }
+
+  /* ---------------- P: EtherNet/IP conveyor ---------------- */
+  function Pn(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1300, 900, 'PACKAGING CONVEYOR — NETWORK', 'E-1201');
+    const X = [90, 140, 190];
+    feed(k, X);
+    X.forEach((x, i) => { k.L([[x, 200], [x, 300]], `F${i + 1}.2`); k.wnv(x, 260, `2L${i + 1}`); });
+    k.box(70, 300, 140, 60, ''); k.T(140, 326, 'VFD1', 'stb2'); k.T(140, 344, 'EtherNet/IP card', 'sts');
+    X.forEach((x, i) => { k.L([[x, 360], [x, 440]], `VFD.T${i + 1}`); k.tb(x, 400); });
+    k.S('circle', { cx: 140, cy: 470, r: 30 }); k.T(140, 474, 'MTR1', 'stb2');
+    const c = ct(k, 420, 210, 400);
+    k.L([c.x1, [500, c.x1[1]], [500, 360]], 'FU6.2'); k.box(470, 360, 90, 40, ''); k.T(515, 384, 'PS1 24 VDC', 'sts');
+    k.L([[515, 400], [515, 440], [1240, 440]], 'PSU.+V'); k.wn(560, 440, '100'); k.T(1246, 444, '+24 V', 'sts', 'start');
+    k.L([[490, 400], [490, 760], [1240, 760]], 'PSU.-V'); k.wn(560, 760, '0V'); k.T(1246, 764, '0 V', 'sts', 'start');
+    [['PLC', 'PLC1 CPU', 620], ['SW', 'SW1 switch', 760], ['HMI', 'HMI-1', 900]].forEach(([id, lab, x]) => {
+      k.dot(x, 440); k.L([[x, 440], [x, 470]], id + '.+24'); k.box(x - 50, 470, 100, 40, ''); k.T(x, 494, lab, 'sts'); k.L([[x, 510], [x, 760]], id + '.0V'); k.dot(x, 760);
+    });
+    k.dot(1040, 440); k.fuseH(1000, 470, 'FU10 2A', 'FU10.1', 'FU10.2'); k.L([[1040, 440], [1040, 455], [980, 455], [980, 470], [1000, 470]], 'FU10.1');
+    k.L([[1040, 470], [1100, 470]], 'FU10.2'); k.wn(1070, 470, '101');
+    k.box(1100, 480, 130, 220, ''); k.T(1165, 500, 'RIO-1', 'stb2'); k.T(1165, 516, 'remote I/O', 'sts');
+    [['I0', 'START', 'START.4', '110'], ['I1', 'STOP (NC)', 'STOP.2', '111'], ['I2', 'RESET', 'RESET.4', '112'], ['I3', 'PE1', 'PE.BK', '113']].forEach(([t, lab, from, w], i) => {
+      const y = 540 + i * 30; k.L([[1100, y], [1060, y]], 'RIO.' + t); k.T(1112, y + 4, t, 'sts', 'start'); k.T(1050, y + 4, `${lab} [${w}]`, 'sts', 'end');
+    });
+    [['Q0', 'RUNNING lamp', '120'], ['Q1', 'FAULT lamp', '121']].forEach(([t, lab, w], i) => { const y = 670 + i * 20; k.L([[1100, y], [1060, y]], 'RIO.' + t); k.T(1112, y + 4, t, 'sts', 'start'); k.T(1050, y + 4, `${lab} [${w}]`, 'sts', 'end'); });
+    // network topology
+    const y0 = 560;
+    k.T(40, y0, 'ETHERNET (control VLAN 192.168.1.0 / 255.255.255.0)', 'stb2', 'start');
+    k.box(240, y0 + 20, 160, 40, ''); k.T(320, y0 + 44, 'SW1 managed switch', 'sts');
+    [['PLC1  192.168.1.1', 'port 1', 40, y0 + 90], ['VFD1  192.168.1.21', 'port 2', 210, y0 + 130], ['RIO-1 192.168.1.20 (020)', 'port 3', 380, y0 + 90], ['HMI-1 192.168.1.10', 'port 4', 210, y0 + 190]].forEach(([lab, port, x, y]) => {
+      k.box(x, y, 170, 30, ''); k.T(x + 85, y + 20, lab, 'sts'); k.S('line', { x1: x + 85, y1: y, x2: 320, y2: y0 + 60, stroke: '#0288d1', 'stroke-width': 2 }); k.T((x + 85 + 320) / 2 + 6, (y + y0 + 60) / 2, port, 'sts', 'start');
+    });
+    k.T(40, y0 + 250, 'Port 5 = maintenance laptop (192.168.1.50) · port 6 = OFFICE VLAN — do not use · ports 7-8 spare.', 'sts', 'start');
+    k.T(40, y0 + 266, 'Remote I/O RPI 20 ms, keying "compatible". Copper runs ≤ 100 m. Keep Ethernet away from VFD output cables.', 'sts', 'start');
+    return k.segs;
+  }
+
+  Object.assign(SchematicsExtra, { K, L, M, N, O, P: Pn, Q });
 })();
