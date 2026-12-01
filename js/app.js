@@ -71,6 +71,7 @@ const App = {
     if (sc.after) { sc.after(this.sim); for (let i = 0; i < 3; i++) this.sim.step(0.1); }
     this.sim.events = [];
     this.initFaults = this.sim.activeFaults();
+    const nv = document.getElementById('net-view'); if (nv) nv.remove(); this._netT = 0; this.netErr = {};
     this.tool = 'hand';
     this.meter = { mode: 'VAC', red: null, black: null, next: 'red' };
     this.clamp = null;
@@ -275,6 +276,7 @@ const App = {
     const items = [{ label: '🔍 Inspect', run: () => { this.did.inspect.add(c.id); this.say(T.inspect(c, this.sim)); } }];
     if (T.menu) for (const it of T.menu(c, this)) {
       if (it.repair) { const f = it.run; it.run = () => this.doWork(it.label, f); }
+      else if (it.cfg) { const f = it.run; it.run = () => { f(); this.stats.lastRepair = this.sim.t; this.stats.verified = false; this.stats.repairs++; this.addLog('💻 ' + it.label, 'work'); this.say('Done: ' + it.label + '.'); }; }
       items.push(it);
     }
     if (c.type === 'motor') items.push({ label: '🔌 Reconnect motor leads for 480 V (high voltage)', repair: true, run: () => this.doWork('Reconnected motor for 480 V', () => { const w = c.f.lowV; c.f.lowV = false; this.say(w ? 'You re-jumper the terminal box for the high-voltage (series) connection: T4-T7, T5-T8, T6-T9 tied, T1/T2/T3 to the line.' : 'It was already connected for 480 V.'); }) });
@@ -731,6 +733,7 @@ const App = {
     $('#timer').textContent = fmtTime(this.elapsed());
     if (!$('#tab-prints').hidden) Schematic.colorize(this.prints, s, this.live);
     if (this.plcView && !$('#tab-plc').hidden) this.plcView.update(s.c.PLC);
+    if (this.def.net && !$('#tab-plc').hidden && this.netView) this.netView();
     this.coachTick();
   },
 

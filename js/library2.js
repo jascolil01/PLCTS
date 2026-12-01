@@ -99,3 +99,44 @@ PRIMERS.push({ id: 'air', t: 'Compressed-air systems', b: `<p>A compressor pumps
   <li><b>Slow to build</b> → intake filter, belts, worn pump, a leak (plant or drain stuck open).</li>
   <li><b>Hot shutdowns</b> → dirty aftercooler, reverse rotation, high ambient.</li>
   <li><b>Clamp the motor:</b> loaded current far below normal means the pump isn't doing work.</li></ul>` });
+COMPONENTS.push(
+  { id: 'ats', name: 'Automatic transfer switch (ATS)', icon: 'disc', try: 'sb11', yt: 'automatic transfer switch how it works time delays', primer: 'standby',
+    what: 'Switches a load between the utility (normal) and a generator (emergency) automatically.',
+    how: 'It senses the normal source. On a failure it signals the engine to start (after TDES), waits for acceptable generator voltage and frequency, transfers after TDNE, then retransfers after utility has been back for TDEN and lets the engine cool down (TDEC). Normal and emergency contacts are mechanically interlocked.',
+    fails: 'Wrong time delays, single-phase sensing, blown sensing fuse (nuisance transfers), failed start contact, failed operator mechanism, transfer inhibit left on.',
+    test: 'Use the TEST switch to simulate a utility failure. Watch each step. Compare phase rotation of both sources with a rotation meter.' },
+  { id: 'genset', name: 'Standby generator set', icon: 'motor', try: 'sb1', yt: 'standby generator troubleshooting overcrank battery', primer: 'standby',
+    what: 'A diesel engine and alternator with a controller that starts on a remote signal, regulates voltage and frequency, and shuts down on faults.',
+    how: 'AUTO waits for the ATS start contact. It cranks in cycles (overcrank lockout if it won\'t start). The AVR holds voltage; the governor holds 60 Hz. Shutdowns latch: low oil pressure, high coolant temperature, low fuel.',
+    fails: 'Weak battery or bad cables (most common), dead charger, cold engine (block heater), fuel problems, AVR or governor faults, wrong phase rotation after rewiring.',
+    test: 'Load-test the battery and measure voltage drop at the starter while cranking. Read the alarm history. Check voltage, frequency and rotation at the ATS emergency terminals.' },
+  { id: 'eswitch', name: 'Managed Ethernet switch', icon: 'plc', try: 'nw7', yt: 'industrial ethernet switch troubleshooting link lights', primer: 'network',
+    what: 'Connects the PLC, drives, remote I/O and HMI on an Ethernet network. Managed switches add VLANs, port control and diagnostics.',
+    how: 'Each port learns which device is connected and forwards traffic. Link/activity LEDs show physical connection. VLANs separate control and office traffic.',
+    fails: 'No power, disabled port, device on the wrong VLAN port, network loop (broadcast storm), failed switch.',
+    test: 'Look at link LEDs first, then the switch configuration/diagnostics. Ping devices from a laptop on a control port.' },
+  { id: 'rio', name: 'Remote I/O adapter', icon: 'plc', try: 'nw2', yt: 'ethernet ip remote io adapter troubleshooting', primer: 'network',
+    what: 'Puts PLC inputs and outputs out on the machine, connected to the PLC over the network instead of long wire runs.',
+    how: 'The PLC opens a connection to the adapter at its IP address and exchanges I/O every RPI. MS shows module health, NS the network connection. If the connection is lost, outputs go to their fault state (usually off).',
+    fails: 'Wrong IP switches after replacement, keying mismatch, no 24 V, damaged cable, failed channel, loose field wiring.',
+    test: 'Read the MS/NS/link LEDs, compare the IP switches with the drawing, check the PLC\'s connection status, then troubleshoot I/O wiring with the meter like any other I/O.' },
+  { id: 'enetcable', name: 'Ethernet cable & connectors', icon: 'tb', try: 'nw5', yt: 'ethernet cable tester wiremap length industrial', primer: 'network',
+    what: 'Cat 5e/6 cable carrying the data. Industrial runs need good terminations, separation from power cables and lengths under 100 m.',
+    how: 'Four twisted pairs carry the signal. Damage, a bad termination or electrical noise corrupt packets (CRC errors) and connections time out.',
+    fails: 'Unplugged, crushed, bad RJ45 termination, too long, routed alongside VFD output cables.',
+    test: 'Use a cable tester for wiremap and length. Watch CRC/error counters in the switch or PLC diagnostics. Errors only when a motor runs = noise.' },
+);
+PRIMERS.push(
+  { id: 'standby', t: 'Standby power: generators & ATS', b: `<p>When utility power fails, the ATS sends a start signal, the generator starts and comes up to voltage and frequency, and the ATS transfers the load. When utility returns, it retransfers and the engine cools down and stops.</p>
+  <ul><li><b>Two sources:</b> lock out the utility AND put the generator in OFF (tagged) before working — it can start on its own.</li>
+  <li><b>Batteries</b> cause most failed starts. Measure the voltage at the posts and at the starter while cranking.</li>
+  <li><b>Acceptable source:</b> the ATS checks voltage and frequency before transferring. A running generator isn't enough.</li>
+  <li><b>Phase rotation</b> must match between utility and generator, or every motor reverses on transfer.</li>
+  <li><b>Test monthly</b> under load with the ATS TEST switch.</li></ul>` },
+  { id: 'network', t: 'Industrial Ethernet basics', b: `<p>Devices have an IP address and subnet mask. They can only talk directly to devices in the same subnet (192.168.1.x with 255.255.255.0).</p>
+  <ul><li><b>Layer 1 first:</b> power, link LEDs, cable (wiremap, length ≤ 100 m), connectors, routing away from VFD cables.</li>
+  <li><b>Addressing:</b> right IP, right subnet, no duplicates (ping and look for two answers), right switch port / VLAN.</li>
+  <li><b>Connections:</b> the PLC must find the device at the expected IP with the expected identity (keying), at a sensible RPI.</li>
+  <li><b>Errors</b> that come and go: damaged cable, bad termination, noise, too long, network loop.</li>
+  <li>Once the network is good, troubleshoot remote I/O wiring with your meter like any other I/O.</li></ul>` },
+);

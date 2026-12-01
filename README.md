@@ -47,7 +47,7 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## Difficulty levels
 
-300 scenarios, 25 in each level:
+350 scenarios, 25 in each of 14 levels:
 
 - **Beginner** – lamps, fuses, E-stops, limit switches, air supply, sensor basics; live-voltage prints and cheap hints
 - **Intermediate** – contacts, seal-in circuits, loose wiring, timers, relays, solenoid valves, pressure switches
@@ -60,6 +60,8 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 - **Motor Starters** – wye-delta (star-delta) and two-speed, two-winding starters
 - **HVAC/R** – split-system air conditioner: thermostat, 24 V controls, run capacitor, PSC compressor and fans, pressure switches, refrigerant gauges
 - **Compressed Air** – load/unload compressor: pressure switch, unloader and drain solenoids, drain timer, high-temperature switch, receiver and safety valve
+- **Standby Power** – diesel generator (battery, charger, block heater, controller shutdowns) and automatic transfer switch (time delays, sensing, rotation); two-source lockout
+- **Industrial Networks** – EtherNet/IP conveyor: PLC, managed switch, remote I/O, networked drive, HMI; link LEDs, ping, cable tester, IPs, VLANs, keying, noise
 - **Thermal Probes** – batch oven: type K thermocouple, PID controller and SSR, latching high-limit, 3-wire RTD recorder, airflow switch, motor PTC relay
 
 Other ways to play: **Double trouble** (two faults at once), **Breakdown shift** (three calls with a downtime bill),
