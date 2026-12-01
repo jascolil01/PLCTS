@@ -158,7 +158,8 @@ const App = {
     this.termEls = {};
     for (const c of this.sim.list) {
       const T = TYPES[c.type];
-      const g = el('g', { transform: `translate(${c.x},${c.y})`, class: 'comp' + (c.x >= 940 ? ' outside' : '') }, gComp);
+      const out = lay.areas.some(a => a.kind !== 'panel' && c.x >= a.x && c.x < a.x + a.w && c.y >= a.y && c.y < a.y + a.h);
+      const g = el('g', { transform: `translate(${c.x},${c.y})`, class: 'comp' + (out ? ' outside' : '') }, gComp);
       T.render(c, g, this);
       g.addEventListener('click', (e) => { if (this.dragMoved) return; this.compMenu(c, e); });
       for (const [n, x, y, dir] of T.terms(c)) {
@@ -369,6 +370,7 @@ const App = {
     if (s.c.GS && !s.c.GS.door) why.push('the guard door is open');
     if (s.c.HOA && s.c.HOA.positions[s.c.HOA.pos] !== 'AUTO') why.push('the H-O-A switch is not back in AUTO');
     if (s.cal) why.push('the loop calibrator is still connected (field wires lifted)');
+    if (this.def.ready) why.push(...this.def.ready(s));
     return why;
   },
   shortTerm(id) { const p = this.termPos[id]; if (!p) return id; return `${p.c.label || p.c.legend || p.c.id} ${p.c.type === 'tb' ? p.n.slice(0, -1) + (p.n.endsWith('a') ? '(panel)' : '(field)') : p.n}`; },
@@ -379,7 +381,7 @@ const App = {
     document.body.dataset.tool = t;
     const help = {
       hand: 'Hand: click components to inspect/operate/replace. Click a terminal to tug-test, re-terminate or replace a wire. Press & hold buttons on the operator station.',
-      meter: 'Multimeter: click a terminal to place the selected probe (red → black). V~ is high-impedance; LoZ loads the circuit to kill ghost voltage; MΩ is a 500 V insulation test (de-energized only!).',
+      meter: 'Multimeter: click a terminal to place the selected probe (red → black). V~ is high-impedance; LoZ loads the circuit to kill ghost voltage; MΩ is a 500 V insulation test and µF tests capacitors (de-energized only!).',
       clamp: 'Clamp meter: click any terminal, then pick the conductor to clamp around. Reads AC or DC amps on power, control and 24 V wiring — find what is drawing too much current.',
       thermal: 'Thermal camera: the panel is shown in infrared. Hot connections, overloaded parts and dragging motors glow. Click a spot for its temperature.',
       pq: 'Power-quality meter: clip L1, L2, L3 (click three terminals). Shows line voltages, unbalance, frequency, distortion and a waveform, and records the lowest voltage (sags) while you operate the machine.',
@@ -433,7 +435,7 @@ const App = {
   /* ================= Meter reading ================= */
   readMeter() {
     const m = this.meter, s = this.sim;
-    if (!m.red || !m.black) return { txt: '- - - -', unit: { OHM: 'Ω', VAC: 'V~', VDC: 'V⎓', LOZ: 'V~ LoZ', MEG: 'MΩ' }[m.mode], raw: null };
+    if (!m.red || !m.black) return { txt: '- - - -', unit: { OHM: 'Ω', VAC: 'V~', VDC: 'V⎓', LOZ: 'V~ LoZ', MEG: 'MΩ', CAP: 'µF' }[m.mode], raw: null };
     const j = () => 1 + (Math.random() - 0.5) * 0.003;
     const fmtV = (v) => { const a = Math.abs(v); return a < 0.02 ? '0.00' : a >= 100 ? v.toFixed(1) : a >= 10 ? v.toFixed(2) : v.toFixed(3); };
     if (m.mode === 'VAC') { const v = s.vac(m.red, m.black) * j(); return { txt: fmtV(v), unit: 'V~', raw: v }; }
@@ -441,6 +443,7 @@ const App = {
     if (m.mode === 'LOZ') { const v = s.vacLoaded(m.red, m.black, 3000) * j(); return { txt: fmtV(v), unit: 'V~ LoZ', raw: v }; }
     const live = s.vac(m.red, m.black) > 1.5 || Math.abs(s.vdc(m.red, m.black)) > 1.5 || this.liveAt(m.red) || this.liveAt(m.black);
     if (live) return { txt: 'VOLT', unit: '⚠', raw: 'live', warn: true };
+    if (m.mode === 'CAP') { const uf = this.capBetween(s, m.red, m.black); return uf === null ? { txt: '0.L', unit: 'µF', raw: Infinity } : { txt: uf < 0.05 ? '0.00' : uf.toFixed(1), unit: 'µF', raw: uf }; }
     const r = s.ohms(m.red, m.black);
     if (m.mode === 'MEG') {
       if (!isFinite(r) || r > 2e9) return { txt: '>2000', unit: 'MΩ', raw: Infinity, meg: true };
@@ -453,6 +456,11 @@ const App = {
     if (rr < 1e6) return { txt: (rr / 1000).toFixed(2), unit: 'kΩ', raw: rr };
     return { txt: (rr / 1e6).toFixed(2), unit: 'MΩ', raw: rr };
   },
+  capBetween(s, a, b) {
+    const ca = s.c[a.split('.')[0]], cb = s.c[b.split('.')[0]];
+    if (!ca || ca !== cb || !TYPES[ca.type].capAt) return null;
+    return TYPES[ca.type].capAt(ca, a, b);
+  },
   liveAt(t) { return this.sim.vac(t, 'GND') > 30 || Math.abs(this.sim.vdc(t, 'GND')) > 12; },
   updateMeter() {
     const r = this.readMeter();
@@ -463,14 +471,14 @@ const App = {
     const m = this.meter;
     if (m.red && m.black && !m.logged && this.sim.t - m.placedAt > 0.25) {
       m.logged = true;
-      const label = { OHM: 'Ω', VAC: 'VAC', VDC: 'VDC', LOZ: 'LoZ VAC', MEG: 'Megger 500V' }[m.mode];
+      const label = { OHM: 'Ω', VAC: 'VAC', VDC: 'VDC', LOZ: 'LoZ VAC', MEG: 'Megger 500V', CAP: 'µF' }[m.mode];
       (this.readings = this.readings || []).push({ mode: m.mode, a: m.red, b: m.black });
       this.addLog(`${label}: <span class="r">${this.shortTerm(m.red)}</span> → <span class="b">${this.shortTerm(m.black)}</span> = <b>${r.txt} ${r.unit}</b>`, 'reading');
       if (['VAC', 'VDC', 'LOZ'].includes(m.mode) && this.isLocked()) this.stats.zeroPending = false;
       if (r.warn && !m.ohmWarned) {
         m.ohmWarned = true;
         this.stats.ohmLive++;
-        if (m.mode === 'MEG') this.say('⚠ <b>The megger refuses to test: VOLTAGE PRESENT.</b> Insulation testing is only done on de-energized, locked-out circuits.'); else this.say('⚠ <b>Your meter is warning VOLTAGE PRESENT in ohms mode.</b> Never measure resistance on an energized circuit — it gives meaningless readings and can blow the meter\'s fuse. Lock out first.');
+        if (m.mode === 'MEG') this.say('⚠ <b>The megger refuses to test: VOLTAGE PRESENT.</b> Insulation testing is only done on de-energized, locked-out circuits.'); else if (m.mode === 'CAP') this.say('⚠ <b>Voltage present — the capacitor is in a live circuit.</b> Lock out, then discharge the capacitor before testing it.'); else this.say('⚠ <b>Your meter is warning VOLTAGE PRESENT in ohms mode.</b> Never measure resistance on an energized circuit — it gives meaningless readings and can blow the meter\'s fuse. Lock out first.');
       }
       if (r.beep) this.beep();
       if (r.meg) this.say(`Megger 500 V DC: <b>${r.txt} MΩ</b>. ${r.bad ? 'Below 1 MΩ — insulation has FAILED.' : r.raw === Infinity ? 'Insulation is good.' : 'Pass (≥ 1 MΩ), but compare with past readings.'} Remember: a megger reads through any loads that connect the conductor to ground (lamps, coils to a grounded neutral, etc.).`);
@@ -626,7 +634,9 @@ const App = {
     const s = $('#scene-wrap'); s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
   },
   doWork(label, fn) {
+    const second = this.def.second && this.def.second(this.sim);
     if (!this.isLocked()) this.violation(`${label.replace(/^[^\w]+/, '')} — work done without lockout/tagout`);
+    else if (second) this.violation(`${label.replace(/^[^\w]+/, '')} — ${second}`);
     else if (this.stats.zeroPending) { this.stats.safety.push('Did not verify absence of voltage after LOTO'); this.say('⚠ You locked out but didn\'t verify zero energy with your meter before starting work (−50).'); this.stats.zeroPending = false; }
     fn();
     this.stats.lastRepair = this.sim.t;
@@ -708,7 +718,8 @@ const App = {
         this.addLog('✔ Machine completed a full cycle after your repair', 'good');
       }
     } else {
-      if (mtr && mtr.state === 'run' && !startHeld) this.stats.runT += 0.1; else this.stats.runT = 0;
+      const runOK = this.def.runOK ? this.def.runOK(s) : (mtr && mtr.state === 'run');
+      if (runOK && !startHeld) this.stats.runT += 0.1; else this.stats.runT = 0;
       if (this.stats.runT >= 3 && !this.stats.verified && s.activeFaults().length === 0) {
         this.stats.verified = true;
         this.addLog('✔ Machine ran normally for 3 s after your repair', 'good');

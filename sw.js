@@ -2,7 +2,7 @@
 const CACHE = 'plcts-v1';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'css/style.css', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['svg', 'solver', 'components', 'components2', 'components3', 'components4', 'components5', 'components6', 'components7', 'audio', 'sim', 'machines', 'machines2', 'scenarios', 'scenarios2',
-    'schematics', 'schematics2', 'schematics3', 'plcview', 'paths', 'paths2', 'app', 'app2', 'app3', 'library', 'home', 'modes', 'learn'].map(f => `js/${f}.js`)];
+    'schematics', 'schematics2', 'schematics3', 'plcview', 'paths', 'paths2', 'app', 'app2', 'app3', 'library', 'library2', 'home', 'modes', 'learn', 'components8', 'components9', 'components10', 'machines3', 'scenarios3', 'schematics4'].map(f => `js/${f}.js`)];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null)))).then(() => self.skipWaiting()));
 });
