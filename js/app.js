@@ -439,7 +439,7 @@ const App = {
     const j = () => 1 + (Math.random() - 0.5) * 0.003;
     const fmtV = (v) => { const a = Math.abs(v); return a < 0.02 ? '0.00' : a >= 100 ? v.toFixed(1) : a >= 10 ? v.toFixed(2) : v.toFixed(3); };
     if (m.mode === 'VAC') { const v = s.vac(m.red, m.black) * j(); return { txt: fmtV(v), unit: 'V~', raw: v }; }
-    if (m.mode === 'VDC') { const v = s.vdc(m.red, m.black) * j(); return { txt: fmtV(v), unit: 'V⎓', raw: v }; }
+    if (m.mode === 'VDC') { const v = s.vdc(m.red, m.black) * j(); if (Math.abs(v) >= 0.0002 && Math.abs(v) < 0.2) return { txt: (v * 1000).toFixed(2), unit: 'mV⎓', raw: v }; return { txt: fmtV(v), unit: 'V⎓', raw: v }; }
     if (m.mode === 'LOZ') { const v = s.vacLoaded(m.red, m.black, 3000) * j(); return { txt: fmtV(v), unit: 'V~ LoZ', raw: v }; }
     const live = s.vac(m.red, m.black) > 1.5 || Math.abs(s.vdc(m.red, m.black)) > 1.5 || this.liveAt(m.red) || this.liveAt(m.black);
     if (live) return { txt: 'VOLT', unit: '⚠', raw: 'live', warn: true };

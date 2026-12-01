@@ -428,7 +428,8 @@ TYPES.motor = {
     }
     c.state = st;
     if (c.vfd && st === 'hum') { c.I = iph.map(x => x * 2); return false; }
-    c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k * (c.f.bearing ? 2.65 : c.f.lowV ? 2.9 : 1)) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
+    const lf = ld && ld.loadFactor !== undefined ? ld.loadFactor : 1;
+    c.I = st === 'run' ? [0.86, 0.87, 0.85].map(k => c.FLA * k * lf * (c.f.bearing ? 2.65 : c.f.lowV ? 2.9 : 1)) : st === 'hum' ? iph.map(x => x * 6.6) : [0, 0, 0];
     return false;
   },
   update(c, s, dt) {

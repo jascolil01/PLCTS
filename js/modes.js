@@ -31,7 +31,7 @@ function faultInfo(f) {
   if ((m = /^bridge:([^-]+)-/.exec(f))) return { cat: 'short', comp: m[1].split('.')[0] };
   if (f === 'leads swapped') return { cat: 'wiring', comp: 'MTR' };
   const [id, k] = f.split(':');
-  if (/^(param_|cfg_|lowSetting|badSet|highSp|span|tap600|darkOn|lowSens|wrongRating|wrongCoil|npn|setpoint|wrongType|addr|ipDup|baud|tcType|scale|modeWrong|wrongSize|selOff|tdne|tden|sense1|govern|inhibit|portOff|ip|mask|rpi|keying|cmdSrc|refSrc|progMode|hmiIp|inType|offset|hlSet|cycle|rtdType)/.test(k)) return { cat: 'setting', comp: id };
+  if (/^(param_|cfg_|lowSetting|badSet|highSp|span|tap600|darkOn|lowSens|wrongRating|wrongCoil|npn|setpoint|wrongType|addr|ipDup|baud|tcType|scale|modeWrong|wrongSize|lowSet|selOff|tdne|tden|sense1|govern|inhibit|portOff|ip|mask|rpi|keying|cmdSrc|refSrc|progMode|hmiIp|inType|offset|hlSet|cycle|rtdType)/.test(k)) return { cat: 'setting', comp: id };
   if (/^(reversed|swapAB|lowV|noShield|bypass|wrongTerm|crossed|noTerm|phaseSwap)/.test(k)) return { cat: 'wiring', comp: id };
   if (/^(wet|gnd)/.test(k)) return { cat: 'insul', comp: id };
   if (/^(jam|slip|misalign|marginal|gap|dirty|stuckDown|stuckUp|rag|bent|coupling|paddle|foam|echo|mechJam|bearing|hot$|fan$|low$|closed|slack|surge|clog|ice|dirtyCoil|filter|beltLoose|leakAir|drainStuck|fuel|airLock|lowRef|blocked|lowCharge|coolant|chkValve|intake|reliefLow|senseLine|plantLeak|cooler|probeDepth|afsTube|belt|inletBlocked|routing|loop|tooLong)/.test(k)) return { cat: 'mech', comp: id };

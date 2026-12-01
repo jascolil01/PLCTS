@@ -22,7 +22,7 @@ Object.assign(App, {
   measure(sim, mode, a, b) {
     const fmtV = (v) => { const x = Math.abs(v); return x < 0.02 ? '0.00' : x >= 100 ? v.toFixed(1) : x >= 10 ? v.toFixed(2) : v.toFixed(3); };
     if (mode === 'VAC') return fmtV(sim.vac(a, b)) + ' V~';
-    if (mode === 'VDC') return fmtV(sim.vdc(a, b)) + ' V⎓';
+    if (mode === 'VDC') { const v = sim.vdc(a, b); if (Math.abs(v) >= 0.0002 && Math.abs(v) < 0.2) return (v * 1000).toFixed(2) + ' mV⎓'; return fmtV(v) + ' V⎓'; }
     if (mode === 'LOZ') return fmtV(sim.vacLoaded(a, b, 3000)) + ' V~';
     const live = sim.vac(a, b) > 1.5 || Math.abs(sim.vdc(a, b)) > 1.5;
     if (live) return 'VOLT ⚠';

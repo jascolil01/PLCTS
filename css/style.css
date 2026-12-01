@@ -397,3 +397,6 @@ body.drill .ferrule-txt { display: none; }
 .pg-bk .btn { text-transform: none; letter-spacing: 0; }
 .tstat-big { font: 700 22px ui-monospace, monospace; fill: #b9f6ca; }
 .tstat-sm { font: 600 8.5px ui-monospace, monospace; fill: #b9f6ca; }
+.ctl-pv { font: 700 24px ui-monospace, monospace; fill: #ff5252; }
+.ctl-sv { font: 700 13px ui-monospace, monospace; fill: #69f0ae; }
+.oven-t { font: 700 16px sans-serif; fill: #fff; }

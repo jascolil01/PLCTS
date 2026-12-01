@@ -145,3 +145,111 @@ function buildMachineM() {
     ready: (s) => s.c.TS.mode !== 'COOL' ? ['the thermostat is not back in COOL'] : [], arcPos: [540, 400] };
 }
 Object.assign(MACHINES, { M: buildMachineM });
+
+/* ===================== MACHINE N: plant air compressor ===================== */
+function buildMachineN() {
+  const W = [];
+  powerSection(W);
+  chain(W, '1', 'FU6.2', 'TB.1a', 'M.23'); chain(W, '1', 'TB.1b', 'ES.11');
+  chain(W, '2', 'ES.12', 'STOP.1');
+  chain(W, '3', 'STOP.2', 'START.3', 'TB.3b'); chain(W, '3', 'TB.3a', 'M.13');
+  chain(W, '4', 'START.4', 'TB.4b'); chain(W, '4', 'TB.4b', 'HTS.1'); chain(W, '4', 'TB.4a', 'M.14');
+  chain(W, '5', 'HTS.2', 'TB.5b'); chain(W, '5', 'TB.5a', 'OL.95');
+  chain(W, '6', 'OL.96', 'M.A1');
+  chain(W, '7', 'M.24', 'TB.7a', 'DT.L'); chain(W, '7', 'TB.7b', 'PLG.X1'); chain(W, '7', 'TB.7b', 'PS.1');
+  chain(W, '8', 'PS.2', 'SV.1', 'TB.8b'); chain(W, '8', 'TB.8b', 'PLA.X1');
+  chain(W, '9', 'DT.OUT', 'TB.9a'); chain(W, '9', 'TB.9b', 'DV.1');
+  chain(W, '0', 'CT.X2', 'TB.0a'); chain(W, '0', 'CT.X2', 'M.A2'); chain(W, '0', 'CT.X2', 'DT.N');
+  chain(W, '0', 'TB.0b', 'PLG.X2', 'PLA.X2'); chain(W, '0', 'TB.0b', 'SV.2', 'DV.2');
+  const comps = powerComps('120VAC').concat([
+    { id: 'TB', type: 'tb', x: 60, y: 590, label: '', blocks: ['1', '3', '4', '5', '7', '8', '9', '0', 'T1', 'T2', 'T3'] },
+    { id: 'DT', type: 'dtimer', x: 450, y: 585, label: 'DT1' },
+    { id: 'GND', type: 'gnd', x: 560, y: 616, label: 'GND' },
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], color: '#d50000' }, door(0, 0)),
+    Object.assign({ id: 'STOP', type: 'pb', kind: 'NC', legend: 'STOP', t: ['1', '2'], color: '#d32f2f' }, door(1, 0)),
+    Object.assign({ id: 'START', type: 'pb', kind: 'NO', legend: 'START', t: ['3', '4'], color: '#2e7d32' }, door(2, 0)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'RUNNING', color: '#00e676', volts: 120 }, door(0, 1)),
+    Object.assign({ id: 'PLA', type: 'pilot', legend: 'LOADED', color: '#ffab00', volts: 120 }, door(1, 1)),
+    { id: 'ACP', type: 'acomp', x: 1170, y: 575, label: 'AC1 compressor & receiver', motor: 'MTR', sv: 'SV', dv: 'DV' },
+    { id: 'HTS', type: 'tsw', x: 975, y: 825, label: 'HTS', src: 'ACP', trip: 225, reset: 190 },
+    { id: 'PS', type: 'apsw', x: 1065, y: 815, label: 'PS1', src: 'ACP' },
+    { id: 'SV', type: 'sol120', x: 1160, y: 830, label: 'SV unloader', what: '120 VAC unloader / loading solenoid — energized = pump loads' },
+    { id: 'DV', type: 'sol120', x: 1250, y: 830, label: 'DV drain', what: '120 VAC receiver drain solenoid — energized = drain open' },
+  ]);
+  const m = comps.find(c => c.id === 'MTR'); m.label = 'MTR1 Compressor motor'; m.load = 'ACP'; m.x = 960; m.y = 600;
+  comps.find(c => c.id === 'OL').k = 2;
+  return { id: 'N', name: 'Plant Air Compressor', dwg: 'E-901', comps, wires: W, layout: LAYOUT, wireColor: wireColorA, startPB: ['START'], motor: 'MTR', ds: 'DS', runLamp: 'PLG' };
+}
+Object.assign(MACHINES, { N: buildMachineN });
+
+/* ===================== MACHINE Q: batch oven (thermal probes) ===================== */
+function wireColorQ(n) {
+  if (/^(K\+|J\+)$/.test(n)) return '#fbc02d'; if (/^(K-|J-)$/.test(n)) return '#c62828';
+  if (/^R[AB]$|^Rb$/.test(n)) return n === 'RA' ? '#c62828' : '#f5f5f5';
+  if (/^S[+-]$/.test(n)) return '#1565c0'; if (/^P\d$/.test(n)) return '#6a1b9a';
+  if (/^(\dL\d|T\d|H\d)$/.test(n)) return '#1b1b1b';
+  return wireColorA(n);
+}
+function buildMachineQ() {
+  const W = [];
+  feedAndCT(W);
+  for (const i of [1, 2, 3]) {
+    chain(W, `2L${i}`, `F${i}.2`, `MF.L${i}`); chain(W, `2L${i}`, `F${i}.2`, `HC.L${i}`);
+    chain(W, `3L${i}`, `MF.T${i}`, `OL.L${i}`); chain(W, `T${i}`, `OL.T${i}`, `TB.T${i}a`); chain(W, `T${i}`, `TB.T${i}b`, `MTR.T${i}`);
+  }
+  chain(W, '4L1', 'HC.T1', 'SSR.L1'); chain(W, '4L2', 'HC.T2', 'SSR.L2');
+  chain(W, 'H1', 'SSR.T1', 'TB.H1a'); chain(W, 'H1', 'TB.H1b', 'HTR.U');
+  chain(W, 'H2', 'SSR.T2', 'TB.H2a'); chain(W, 'H2', 'TB.H2b', 'HTR.V');
+  chain(W, 'H3', 'HC.T3', 'TB.H3a'); chain(W, 'H3', 'TB.H3b', 'HTR.W');
+  chain(W, 'P1', 'MTR.P1', 'TB.P1b'); chain(W, 'P1', 'TB.P1a', 'PTR.T1');
+  chain(W, 'P2', 'MTR.P2', 'TB.P2b'); chain(W, 'P2', 'TB.P2a', 'PTR.T2');
+  chain(W, '1', 'FU6.2', 'TB.1a', 'MF.23'); chain(W, '1', 'FU6.2', 'PTR.A1'); chain(W, '1', 'FU6.2', 'HC.13'); chain(W, '1', 'FU6.2', 'REC.L');
+  chain(W, '1', 'TB.1b', 'ES.11'); chain(W, '1', 'TB.1b', 'TCC.L', 'HL.L', 'HL.A');
+  chain(W, '2', 'ES.12', 'STOP.1');
+  chain(W, '3', 'STOP.2', 'START.3', 'TB.3b'); chain(W, '3', 'TB.3a', 'MF.13');
+  chain(W, '4', 'START.4', 'TB.4b'); chain(W, '4', 'TB.4a', 'MF.14', 'OL.95');
+  chain(W, '5', 'OL.96', 'PTR.11'); chain(W, '6', 'PTR.14', 'MF.A1');
+  chain(W, '7', 'MF.24', 'TB.7a'); chain(W, '7', 'TB.7b', 'AFS.1'); chain(W, '7', 'TB.7b', 'PLG.X1');
+  chain(W, '8', 'AFS.2', 'TB.8b'); chain(W, '8', 'TB.8b', 'HL.C');
+  chain(W, '9', 'HL.NO', 'TB.9b'); chain(W, '9', 'TB.9a', 'HC.A1');
+  chain(W, '10', 'HC.14', 'TB.10a'); chain(W, '10', 'TB.10b', 'PLA.X1');
+  chain(W, '11', 'HL.AL', 'PLR.X1');
+  chain(W, '0', 'CT.X2', 'TB.0a'); chain(W, '0', 'CT.X2', 'MF.A2', 'HC.A2', 'PTR.A2', 'REC.N');
+  chain(W, '0', 'TB.0b', 'PLG.X2', 'PLA.X2', 'PLR.X2', 'TCC.N', 'HL.N');
+  chain(W, 'S+', 'TCC.O+', 'TB.S+b'); chain(W, 'S+', 'TB.S+a', 'SSR.+'); chain(W, 'S-', 'TCC.O-', 'TB.S-b'); chain(W, 'S-', 'TB.S-a', 'SSR.-');
+  chain(W, 'K+', 'TCK.+', 'TCC.TC+'); chain(W, 'K-', 'TCK.-', 'TCC.TC-');
+  chain(W, 'J+', 'HTC.+', 'HL.TC+'); chain(W, 'J-', 'HTC.-', 'HL.TC-');
+  chain(W, 'RA', 'RTD.A', 'TB.RAb'); chain(W, 'RA', 'TB.RAa', 'REC.A');
+  chain(W, 'RB', 'RTD.B', 'TB.RBb'); chain(W, 'RB', 'TB.RBa', 'REC.B');
+  chain(W, 'Rb', 'RTD.b', 'TB.Rbb'); chain(W, 'Rb', 'TB.Rba', 'REC.b');
+  const comps = baseComps().filter(c => !['OL', 'MTR'].includes(c.id)).concat([
+    { id: 'MF', type: 'contactor', x: 30, y: 330, label: 'MF FAN', coil: '120VAC' },
+    { id: 'HC', type: 'contactor', x: 250, y: 330, label: 'HC HEAT', coil: '120VAC' },
+    { id: 'OL', type: 'overload', x: 470, y: 330, label: 'OL1', FLA: 3.4, motor: 'MTR', k: 2 },
+    { id: 'SSR', type: 'ssr', x: 670, y: 340, label: 'SSR1' },
+    { id: 'PTR', type: 'ptcr', x: 800, y: 340, label: 'PTR' },
+    { id: 'TB', type: 'tb', x: 30, y: 590, label: '', blocks: ['1', '3', '4', '7', '8', '9', '10', '0', 'S+', 'S-', 'T1', 'T2', 'T3', 'H1', 'H2', 'H3', 'P1', 'P2', 'RA', 'RB', 'Rb'] },
+    { id: 'REC', type: 'rec', x: 740, y: 580, label: 'REC1' },
+    { id: 'GND', type: 'gnd', x: 420, y: 760, label: 'GND' },
+    Object.assign({ id: 'TCC', type: 'tctl', label: 'TIC-1' }, door(0, 0)),
+    Object.assign({ id: 'HL', type: 'hlim', label: 'TSHH' }, door(1, 0)),
+    Object.assign({ id: 'ES', type: 'pb', kind: 'NC', estop: true, legend: 'E-STOP', t: ['11', '12'], color: '#d50000' }, door(2, 0)),
+    Object.assign({ id: 'STOP', type: 'pb', kind: 'NC', legend: 'STOP', t: ['1', '2'], color: '#d32f2f' }, door(3, 0)),
+    Object.assign({ id: 'START', type: 'pb', kind: 'NO', legend: 'START', t: ['3', '4'], color: '#2e7d32' }, door(0, 1)),
+    Object.assign({ id: 'PLG', type: 'pilot', legend: 'FAN RUN', color: '#00e676', volts: 120 }, door(1, 1)),
+    Object.assign({ id: 'PLA', type: 'pilot', legend: 'HEAT ON', color: '#ffab00', volts: 120 }, door(2, 1)),
+    Object.assign({ id: 'PLR', type: 'pilot', legend: 'HIGH LIMIT', color: '#ff1744', volts: 120 }, door(3, 1)),
+    { id: 'OVEN', type: 'oven', x: 1160, y: 575, label: 'Batch oven', fan: 'MTR', heater: 'HTR' },
+    { id: 'MTR', type: 'motor', x: 960, y: 690, label: 'MTR1 Circulation fan', hp: 2, FLA: 3.4, ptc: true, load: 'OVEN' },
+    { id: 'AFS', type: 'afs', x: 1160, y: 780, label: 'AFS', oven: 'OVEN' },
+    { id: 'TCK', type: 'tck', x: 1235, y: 790, label: 'TE-1 (K)', oven: 'OVEN' },
+    { id: 'HTC', type: 'tc', x: 1305, y: 790, label: 'TE-2 (J)', press: 'OVEN' },
+    { id: 'RTD', type: 'rtd3', x: 1370, y: 790, label: 'TE-3 RTD', oven: 'OVEN' },
+    { id: 'HTR', type: 'heater3', x: 1180, y: 860, label: 'HTR 6 kW', oven: 'OVEN' },
+  ]);
+  comps.filter(c => /^F[123]$/.test(c.id)).forEach(c => { c.rating = '30A'; });
+  return { id: 'Q', name: 'Batch Oven — Temperature Control', dwg: 'E-1001', comps, wires: W, layout: LAYOUT, wireColor: wireColorQ, startPB: ['START'], motor: 'MTR', ds: 'DS', runLamp: 'PLG',
+    runOK: (s) => s.c.MTR.state === 'run' && s.c.HC.on && Math.abs(s.c.OVEN.T - 200) < 8 && Math.abs(s.c.TCC.pv - s.c.OVEN.T) < 6,
+    ready: (s) => s.c.HL.trip ? ['the high-limit is still tripped (press its RESET)'] : [] };
+}
+Object.assign(MACHINES, { Q: buildMachineQ });

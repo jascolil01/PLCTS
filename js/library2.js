@@ -61,3 +61,41 @@ PRIMERS.push({ id: 'hvac', t: 'Air-conditioning basics', b: `<p>A split system m
   <li><b>Motors:</b> PSC compressor and fan use a dual run capacitor. Hum without starting = capacitor, start winding or seized.</li>
   <li><b>Gauges (R-410A, 95 °F day):</b> about 118 psig suction / 330 psig head running, about 300/300 equalized when off.</li>
   <li><b>Airflow first:</b> a dirty filter causes frozen coils and LPS trips more often than anything electrical.</li></ul>` });
+COMPONENTS.push(
+  { id: 'loadunload', name: 'Load/unload compressor control', icon: 'gauge', try: 'ca1', yt: 'air compressor pressure switch unloader valve how it works', primer: 'air',
+    what: 'Keeps a compressor motor running while the pump switches between pumping (loaded) and idling (unloaded) between two pressures.',
+    how: 'A pressure switch (NC) energizes the unloader/loading solenoid below cut-out. At cut-out (e.g. 125 psi) it opens, the pump unloads and the motor keeps spinning. At cut-in (105 psi) it closes and the pump loads again. A safety valve on the receiver is the last line of defense.',
+    fails: 'Welded switch or plugged sensing line (never unloads → safety valve blows), switch set wrong, open unloader coil (never loads), slipping belts, plugged intake, leaking check valve, plant leaks.',
+    test: 'Watch a full cycle on the tank gauge. Measure across the switch above cut-out (should read 120 V = open). Clamp the motor loaded vs unloaded — low loaded amps mean the pump isn\'t doing work.' },
+  { id: 'ssr', name: 'Solid-state relay (SSR)', icon: 'sol', try: 'tp6', yt: 'solid state relay heater control testing', primer: 'temp',
+    what: 'A relay with no moving parts that switches heater power on and off very fast, driven by a small DC signal from a temperature controller.',
+    how: 'A DC input (4-32 V) turns on thyristors/triacs inside that switch the AC load at the zero crossing. The controller pulses it (time-proportioning) to set the heat level.',
+    fails: 'Fails SHORTED (heat stuck on — the most common), fails open, overheats without a good heat sink. The DC input is polarity-sensitive.',
+    test: 'Measure DC at the input (12 V = commanded). Clamp the load: current with 0 V input = shorted; no current with input on = open.' },
+  { id: 'pid', name: 'PID temperature controller', icon: 'thermo', try: 'tp3', yt: 'pid temperature controller thermocouple setup', primer: 'temp',
+    what: 'Reads a temperature sensor (PV), compares it with the set point (SV) and drives an output to hold the process at temperature.',
+    how: 'The sensor input must be configured for the actual sensor type (J, K, Pt100…). The output is usually time-proportioned to an SSR — on/off within a short cycle time.',
+    fails: 'Wrong input type, a PV offset or bad tuning entered, long cycle time with an SSR (temperature swings), sensor break (display shows OPEN and the output turns off).',
+    test: 'Compare PV with an independent reference. Measure the sensor signal and look it up in a table. Use a calibrator to simulate a known temperature into the input.' },
+  { id: 'hilimit', name: 'High-limit controller', icon: 'arc', try: 'tp11', yt: 'oven high limit controller manual reset', primer: 'temp',
+    what: 'An independent safety controller with its own sensor that shuts the heat off if the process gets too hot, and stays off until someone resets it.',
+    how: 'Its contact is in series with the heater contactor coil. It trips on over-temperature or a broken sensor (fail-safe) and must be reset manually once the cause is fixed.',
+    fails: 'Set point set below the operating temperature, broken thermocouple (trips and won\'t reset), or it trips for real because the main control has failed (shorted SSR, reversed TC).',
+    test: 'Read its display and compare with the main controller. If it won\'t reset, check its own sensor. Always find out WHY it tripped.' },
+  { id: 'tcext', name: 'Thermocouple extension wire', icon: 'fuse', try: 'tp4', yt: 'thermocouple extension wire cold junction error', primer: 'temp',
+    what: 'Wire made of the same alloys as the thermocouple, used to carry the signal from the probe to the instrument without making new junctions.',
+    how: 'The instrument measures the probe voltage and adds its own terminal temperature (cold-junction compensation). If plain copper is spliced in, the reference junction moves to the splice and the reading is off by the splice temperature difference.',
+    fails: 'Copper or the wrong type spliced in, reversed polarity at a splice or the instrument (K: yellow +, red −; J: white +, red −).',
+    test: 'Compare readings with a reference. Check the colour code and wire type end to end. Measure mV and compare with the table.' },
+  { id: 'afsw', name: 'Airflow switch', icon: 'sensor', try: 'tp13', yt: 'differential pressure airflow switch oven interlock', primer: 'temp',
+    what: 'A differential-pressure switch that proves the circulation fan is actually moving air before heat is allowed.',
+    how: 'Fan pressure pushes a diaphragm that closes a NO contact. No airflow, no heat — that protects the heater elements and the product.',
+    fails: 'Tube disconnected or plugged, broken fan belt (motor runs, no air), switch out of adjustment.',
+    test: 'With the fan running, measure across the switch: 0 V = closed (proved), full voltage = not proved. Then look at the tubing and the fan drive.' },
+);
+PRIMERS.push({ id: 'air', t: 'Compressed-air systems', b: `<p>A compressor pumps air into a receiver tank. A <b>pressure switch</b> controls a <b>load/unload</b> (or start/stop) cycle between cut-in and cut-out. A <b>check valve</b> keeps tank air from flowing back, an <b>auto-drain</b> removes condensate, and the <b>safety valve</b> opens if everything else fails.</p>
+  <ul><li><b>Never unloads</b> → pressure switch welded or its sensing line plugged; the safety valve blows.</li>
+  <li><b>Never loads</b> → unloader solenoid not energized (coil, wiring) or stuck.</li>
+  <li><b>Slow to build</b> → intake filter, belts, worn pump, a leak (plant or drain stuck open).</li>
+  <li><b>Hot shutdowns</b> → dirty aftercooler, reverse rotation, high ambient.</li>
+  <li><b>Clamp the motor:</b> loaded current far below normal means the pump isn't doing work.</li></ul>` });

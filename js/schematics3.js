@@ -190,5 +190,106 @@
     return k.segs;
   }
 
-  Object.assign(SchematicsExtra, { K, L, M });
+  /* ---------------- N: air compressor ---------------- */
+  function N(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1300, 880, 'PLANT AIR COMPRESSOR', 'E-901');
+    const X = [90, 140, 190];
+    feed(k, X);
+    X.forEach((x, i) => {
+      const n = i + 1;
+      k.L([[x, 200], [x, 290]], `F${n}.2`); k.wnv(x, 272, `2L${n}`);
+      k.contactV(x, 290, `M.L${n}`, `M.T${n}`); k.L([[x, 330], [x, 370]], `M.T${n}`);
+      k.heaterV(x, 370, `OL.L${n}`, `OL.T${n}`); k.L([[x, 410], [x, 470]], `OL.T${n}`);
+    });
+    k.T(52, 314, 'M1', 'st', 'end'); k.T(52, 394, 'OL1', 'st', 'end');
+    SchematicsExtra._h.motor(k, 510, X, 'COMPRESSOR');
+    const c = ct(k, 420, 220, 400);
+    const xl = 580, xr = 1240, LX = 1170;
+    k.L([c.x1, [xl, c.x1[1]]], 'FU6.2');
+    rails(k, xl, xr, c.x1[1], 760, 'FU6.2', 'CT.X2', '1', '0');
+    k.L([c.x2, [c.x2[0], 320], [xr, 320], [xr, c.x1[1]]], 'CT.X2');
+    rung(k, { n: 1, y: 400, x0: xl, lx: LX, rx: xr, items: [
+      { s: 'pbnc', lab: 'E-STOP', a: 'ES.11', b: 'ES.12', w: '2', sub: '11-12', tb: 1 },
+      { s: 'pbnc', lab: 'STOP', a: 'STOP.1', b: 'STOP.2', w: '3', sub: '1-2' },
+      { s: 'pbno', lab: 'START', a: 'START.3', b: 'START.4', w: '4', sub: '3-4', tb: 1 },
+      { s: 'nc', lab: 'HTS', a: 'HTS.1', b: 'HTS.2', w: '5', sub: 'opens 225 °F', tb: 1 },
+      { s: 'nc', lab: 'OL1', a: 'OL.95', b: 'OL.96', w: '6', sub: '95-96' }],
+      load: { s: 'coil', lab: 'M1', a: 'M.A1', ret: 'M.A2' },
+      seal: { from: 2, to: 2, item: { s: 'no', lab: 'M1', a: 'M.13', b: 'M.14', sub: '13-14' } } });
+    const p2 = rung(k, { n: 2, y: 510, x0: xl, lx: LX, rx: xr, items: [
+      { s: 'no', lab: 'M1', a: 'M.23', b: 'M.24', w: '7', sub: '23-24', tb: 1 },
+      { s: 'nc', lab: 'PS1', a: 'PS.1', b: 'PS.2', w: '8', sub: 'opens 125 / closes 105 psi' }],
+      load: { s: 'box', lab: 'SV', a: 'SV.1', ret: 'SV.2', sub: 'unloader (load)' } });
+    const n7 = p2[0] + 50, n8 = p2[1] + 50;
+    k.dot(n7, 510); k.L([[n7, 510], [n7, 690], [LX - 13, 690]], 'PLG.X1'); k.lamp(LX, 690, 'G', 'RUNNING'); k.L([[LX + 13, 690], [xr, 690]], 'PLG.X2'); k.dot(xr, 690);
+    k.dot(n8, 510); k.L([[n8, 510], [n8, 590], [LX - 13, 590]], 'PLA.X1'); k.lamp(LX, 590, 'A', 'LOADED'); k.L([[LX + 13, 590], [xr, 590]], 'PLA.X2'); k.dot(xr, 590);
+    k.dot(n7 - 30, 510); k.L([[n7 - 30, 510], [n7 - 30, 640], [760, 640]], 'DT.L'); k.box(760, 628, 60, 24, ''); k.T(790, 644, 'DT1', 'sts');
+    k.L([[820, 640], [930, 640]], 'DT.OUT'); k.wn(870, 640, '9'); k.box(930, 628, 44, 24, ''); k.T(952, 644, 'DV', 'sts'); k.L([[974, 640], [xr, 640]], 'DV.2'); k.dot(xr, 640);
+    k.T(790, 668, 'drain timer: 2.5 s every 20 s', 'sts');
+    k.T(30, 640, 'PS1 (NC) energizes the unloader solenoid SV → pump LOADS.', 'sts', 'start');
+    k.T(30, 656, 'At 125 psi PS1 opens → SV drops → pump UNLOADS (motor keeps running).', 'sts', 'start');
+    k.T(30, 672, 'Receiver safety valve: 150 psi. HTS stops the compressor above 225 °F.', 'sts', 'start');
+    return k.segs;
+  }
+
+  /* ---------------- Q: batch oven ---------------- */
+  function Q(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1400, 960, 'BATCH OVEN  TEMPERATURE CONTROL', 'E-1001');
+    const X = [90, 140, 190], XH = [290, 340, 390];
+    feed(k, X);
+    X.forEach((x, i) => {
+      const n = i + 1;
+      k.L([[x, 200], [x, 290]], `F${n}.2`); k.wnv(x, 236, `2L${n}`);
+      k.dot(x, 256); k.L([[x, 256], [XH[i], 256], [XH[i], 290]], `HC.L${n}`);
+      k.contactV(x, 290, `MF.L${n}`, `MF.T${n}`); k.L([[x, 330], [x, 350]], `OL.L${n}`);
+      k.heaterV(x, 350, `OL.L${n}`, `OL.T${n}`); k.L([[x, 390], [x, 470]], `OL.T${n}`);
+      k.contactV(XH[i], 290, `HC.L${n}`, `HC.T${n}`);
+    });
+    k.T(52, 314, 'MF', 'st', 'end'); k.T(52, 374, 'OL1', 'st', 'end'); k.T(415, 314, 'HC', 'st', 'start');
+    SchematicsExtra._h.motor(k, 510, X, 'FAN 2HP');
+    k.T(140, 610, 'PTC P1-P2 → PTR T1-T2', 'sts');
+    // SSR on phases 1 & 2
+    [0, 1].forEach(i => { k.L([[XH[i], 330], [XH[i], 380]], `SSR.L${i + 1}`); k.box(XH[i] - 14, 380, 28, 30, ''); k.T(XH[i], 400, 'SSR', 'sts'); k.L([[XH[i], 410], [XH[i], 480]], `SSR.T${i + 1}`); k.wnv(XH[i], 450, `H${i + 1}`); });
+    k.L([[XH[2], 330], [XH[2], 480]], 'HC.T3'); k.wnv(XH[2], 450, 'H3');
+    k.box(270, 480, 140, 50, ''); k.T(340, 500, 'HTR 6 kW (Δ)', 'stb2'); k.T(340, 518, '3 × 115 Ω', 'sts');
+    k.T(420, 404, '+/− 12 VDC from TIC-1 O+/O−', 'sts', 'start');
+    const c = ct(k, 620, 230, 600);
+    const xl = 700, xr = 1350, LX = 1290;
+    k.L([c.x1, [xl, c.x1[1]]], 'FU6.2');
+    rails(k, xl, xr, c.x1[1], 760, 'FU6.2', 'CT.X2', '1', '0');
+    k.L([c.x2, [c.x2[0], 330], [xr, 330], [xr, c.x1[1]]], 'CT.X2');
+    rung(k, { n: 1, y: 410, x0: xl, lx: LX, rx: xr, items: [
+      { s: 'pbnc', lab: 'E-STOP', a: 'ES.11', b: 'ES.12', w: '2', sub: '11-12', tb: 1 },
+      { s: 'pbnc', lab: 'STOP', a: 'STOP.1', b: 'STOP.2', w: '3', sub: '1-2' },
+      { s: 'pbno', lab: 'START', a: 'START.3', b: 'START.4', w: '4', sub: '3-4', tb: 1 },
+      { s: 'nc', lab: 'OL1', a: 'OL.95', b: 'OL.96', w: '5', sub: '95-96' },
+      { s: 'no', lab: 'PTR', a: 'PTR.11', b: 'PTR.14', w: '6', sub: '11-14 (motor OK)' }],
+      load: { s: 'coil', lab: 'MF', a: 'MF.A1', ret: 'MF.A2', sub: 'fan' },
+      seal: { from: 2, to: 2, item: { s: 'no', lab: 'MF', a: 'MF.13', b: 'MF.14', sub: '13-14' } } });
+    const p2 = rung(k, { n: 2, y: 530, x0: xl, lx: LX, rx: xr, items: [
+      { s: 'no', lab: 'MF', a: 'MF.23', b: 'MF.24', w: '7', sub: '23-24', tb: 1 },
+      { s: 'no', lab: 'AFS', a: 'AFS.1', b: 'AFS.2', w: '8', sub: 'airflow proven', tb: 1 },
+      { s: 'no', lab: 'TSHH', a: 'HL.C', b: 'HL.NO', w: '9', sub: 'C-NO (limit OK)', tb: 1 }],
+      load: { s: 'coil', lab: 'HC', a: 'HC.A1', ret: 'HC.A2', sub: 'heat' } });
+    const n7 = p2[0] + 50;
+    k.dot(n7, 530); k.L([[n7, 530], [n7, 610], [LX - 13, 610]], 'PLG.X1'); k.lamp(LX, 610, 'G', 'FAN RUN'); k.L([[LX + 13, 610], [xr, 610]], 'PLG.X2'); k.dot(xr, 610);
+    rung(k, { n: 3, y: 670, x0: xl, lx: LX, rx: xr, items: [{ s: 'no', lab: 'HC', a: 'HC.13', b: 'HC.14', w: '10', sub: '13-14', tb: 1 }], load: { s: 'lamp', letter: 'A', lab: 'HEAT ON', a: 'PLA.X1', ret: 'PLA.X2' } });
+    rung(k, { n: 4, y: 740, x0: xl, lx: LX, rx: xr, items: [{ s: 'no', lab: 'TSHH', a: 'HL.A', b: 'HL.AL', w: '11', sub: 'alarm (tripped)' }], load: { s: 'lamp', letter: 'R', lab: 'HIGH LIMIT', a: 'PLR.X1', ret: 'PLR.X2' } });
+    // instrumentation
+    const y0 = 690;
+    k.T(40, y0, 'INSTRUMENTS (all powered from wire 1 / 0)', 'stb2', 'start');
+    k.box(40, y0 + 14, 120, 50, ''); k.T(100, y0 + 34, 'TE-1 type K', 'sts'); k.T(100, y0 + 50, 'in oven', 'sts');
+    k.L([[160, y0 + 30], [260, y0 + 30]], 'TCK.+'); k.wn(210, y0 + 30, 'K+'); k.L([[160, y0 + 48], [260, y0 + 48]], 'TCK.-'); k.wn(210, y0 + 48, 'K−');
+    k.box(260, y0 + 14, 120, 50, ''); k.T(320, y0 + 34, 'TIC-1 PID', 'sts'); k.T(320, y0 + 50, 'SV 200 °C', 'sts');
+    k.L([[380, y0 + 39], [460, y0 + 39]], 'TCC.O+'); k.wn(420, y0 + 39, 'S+'); k.T(470, y0 + 43, '→ SSR1 (+/−)', 'sts', 'start');
+    k.box(40, y0 + 84, 120, 50, ''); k.T(100, y0 + 104, 'TE-2 type J', 'sts'); k.T(100, y0 + 120, 'in oven', 'sts');
+    k.L([[160, y0 + 109], [260, y0 + 109]], 'HTC.+'); k.wn(210, y0 + 109, 'J+');
+    k.box(260, y0 + 84, 120, 50, ''); k.T(320, y0 + 104, 'TSHH high-limit', 'sts'); k.T(320, y0 + 120, 'trips 260 °C, latches', 'sts');
+    k.box(40, y0 + 154, 120, 50, ''); k.T(100, y0 + 174, 'TE-3 Pt100', 'sts'); k.T(100, y0 + 190, '3-wire', 'sts');
+    k.L([[160, y0 + 166], [260, y0 + 166]], 'RTD.A'); k.wn(210, y0 + 166, 'RA'); k.L([[160, y0 + 180], [260, y0 + 180]], 'RTD.B'); k.L([[160, y0 + 194], [260, y0 + 194]], 'RTD.b'); k.wn(210, y0 + 194, 'Rb');
+    k.box(260, y0 + 154, 120, 50, ''); k.T(320, y0 + 174, 'REC1 recorder', 'sts'); k.T(320, y0 + 190, 'A-B minus B-b', 'sts');
+    return k.segs;
+  }
+
+  Object.assign(SchematicsExtra, { K, L, M, N, Q });
 })();
