@@ -363,8 +363,8 @@ TYPES.rtd = {
   size: () => ({ w: 50, h: 30 }),
   terms: () => [['1', 12, 0, 'up'], ['2', 38, 0, 'up']],
   init() { },
-  R(c, s) { const p = s.c[c.press]; const T = p ? p.T : 25; return 100 * (1 + 0.00385 * T); },
-  elements(c, E, s) { if (!c.f.open) E.push({ k: 'R', a: P(c, '1'), b: P(c, '2'), r: this.R(c, s) }); },
+  R(c, s) { if (s && s.cal && s.cal.id === c.id) return 100 * (1 + 0.00385 * s.cal.val); const p = s && s.c[c.press]; const T = p ? (p.T !== undefined ? p.T : 25) : 25; return 100 * (1 + 0.00385 * T); },
+  elements(c, E, s) { if (!c.f.open || (s && s.cal && s.cal.id === c.id)) E.push({ k: 'R', a: P(c, '1'), b: P(c, '2'), r: this.R(c, s) }); },
   ohms(c, E, s) { this.elements(c, E, s); },
   render(c, g) { box(g, 50, 30, '#37474f'); txt(g, 25, 20, c.label, 'clbl tiny'); },
   inspect: (c) => `${c.label}: PT100 RTD in the platen (2-wire). 100 Ω at 0 °C, about 169 Ω at 180 °C.` + (c.f.open ? ' The sensor sheath is cracked where it enters the platen.' : ''),
@@ -426,7 +426,7 @@ TYPES.plc2 = {
     else {
       inp.forEach((v, i) => c.tags['I0.' + i] = !!v);
       c.tags.AI0 = c.ai[0]; c.tags.AI1 = c.ai[1]; c.tags.AI2 = c.ai[2];
-      PLCLogic.scan(c.program, c.tags, c.timers);
+      PLCLogic.scan(c.program, c.tags, c.timers, c.forces);
     }
     const out = [0, 1, 2, 3].map(i => (pw && c.tags['Q0.' + i]) ? 1 : 0);
     const changed = pw !== c.powered || out.some((v, i) => v !== c.out[i]);

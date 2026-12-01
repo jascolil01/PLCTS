@@ -169,8 +169,9 @@ TYPES.tc = {
   terms: () => [['+', 12, 0, 'up'], ['-', 38, 0, 'up']],
   init() { },
   elements(c, E, s) {
-    if (c.f.open) return;
-    const p = s && s.c[c.press]; const T = p ? p.T : 25;
+    if (c.f.open && !(s && s.cal && s.cal.id === c.id)) return;
+    const p = s && s.c[c.press]; let T = p ? p.T : 25;
+    if (s && s.cal && s.cal.id === c.id) T = s.cal.val;
     const v = 0.0517e-3 * (T - 25) * (c.f.reversed ? -1 : 1);
     E.push({ k: 'V', a: P(c, '_v'), b: P(c, '-'), dc: v }); E.push({ k: 'R', a: P(c, '_v'), b: P(c, '+'), r: 8 });
   },

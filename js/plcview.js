@@ -132,12 +132,15 @@ const PlcView = (function () {
           }
         }
         const s = document.getElementById('plc-status');
-        if (s) s.innerHTML = on ? `<span class="dot on"></span> ONLINE — ${plc.label} in RUN mode` : `<span class="dot"></span> NO COMMUNICATION — ${plc.label} has no power`;
+        const nf = Object.keys(plc.forces || {}).length;
+        if (s) s.innerHTML = (on ? `<span class="dot on"></span> ONLINE — ${plc.label} in RUN mode` : `<span class="dot"></span> NO COMMUNICATION — ${plc.label} has no power`) + (nf ? `<span class="plc-force-warn">⚠ FORCES ENABLED (${nf})</span>` : ' <span class="small">· click an I/O point to force it</span>');
         const io = document.getElementById('plc-io');
         if (io) {
           const cells = [];
-          for (const k of Object.keys(tagNames).filter(k => /^I\d/.test(k))) cells.push(`<div class="io ${on && tags[k] ? 'on' : ''}"><b>${k}</b><span>${tagNames[k]}</span></div>`);
-          for (const k of Object.keys(tagNames).filter(k => /^Q\d/.test(k))) cells.push(`<div class="io out ${on && tags[k] ? 'on' : ''}"><b>${k}</b><span>${tagNames[k]}</span></div>`);
+          const F = plc.forces || {};
+          const fc = (k) => k in F ? ` forced" title="FORCED ${F[k] ? 'ON' : 'OFF'} — click to change` : '" title="Click to force ON / OFF / remove';
+          for (const k of Object.keys(tagNames).filter(k => /^I\d/.test(k))) cells.push(`<div data-io="${k}" class="io ${on && tags[k] ? 'on' : ''}${fc(k)}"><b>${k}</b><span>${tagNames[k]}</span></div>`);
+          for (const k of Object.keys(tagNames).filter(k => /^Q\d/.test(k))) cells.push(`<div data-io="${k}" class="io out ${on && tags[k] ? 'on' : ''}${fc(k)}"><b>${k}</b><span>${tagNames[k]}</span></div>`);
           for (const k of Object.keys(tagNames).filter(k => /^AI\d/.test(k))) cells.push(`<div class="io ai"><b>${k} = ${on ? (+tags[k] || 0).toFixed(1) : '--'}</b><span>${tagNames[k]}</span></div>`);
           cells.push(`<div class="io bit ${on && tags.Run ? 'on' : ''}"><b>Run</b><span>internal bit</span></div>`);
           cells.push(`<div class="io bit ${on && tags.Fault ? 'on' : ''}"><b>Fault</b><span>internal bit</span></div>`);

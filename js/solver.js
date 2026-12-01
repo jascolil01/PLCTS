@@ -10,6 +10,7 @@
  *   {k:'R', a, b, r}              resistor / load impedance (ohms)
  *   {k:'V', a, b, ac:[re,im]} or {k:'V', a, b, dc:volts}   voltage source, a = +
  *   {k:'E', a, b, cp, cn, g}      voltage-controlled voltage source (transformer)
+ *   {k:'I', a, b, dc|ac}          current source, current flows a -> through source -> b
  * Node 'GND' is the reference.
  */
 const Solver = (function () {
@@ -81,7 +82,8 @@ const Solver = (function () {
 
   const LEAK = 1e-7; // 10 Mohm from every node to ground (keeps floating nodes defined)
 
-  function voltages(elems, mode) {
+  function voltages(elems, mode, opts) {
+    const refl = opts && opts.refl;
     const uf = makeUF();
     uf.find('GND');
     for (const e of elems) {
@@ -115,6 +117,13 @@ const Solver = (function () {
     for (const e of elems) {
       if (e.k === 'R') addG(I(e.a), I(e.b), 1 / Math.max(e.r, 1e-6));
     }
+    for (const e of elems) if (e.k === 'I') {
+      // current source: e.dc / e.ac amps flow from a, through the source, out of b
+      const a = I(e.a), b = I(e.b);
+      const re = mode === 'dc' ? (e.dc || 0) : (e.ac ? e.ac[0] : 0), im = mode === 'ac' && e.ac ? e.ac[1] : 0;
+      if (a >= 0) { br[a] -= re; bi[a] -= im; }
+      if (b >= 0) { br[b] += re; bi[b] += im; }
+    }
     srcs.forEach((e, k) => {
       const row = n + k, a = I(e.a), b = I(e.b);
       if (a >= 0) { Ar[a * N + row] += 1; Ar[row * N + a] += 1; }
@@ -126,6 +135,10 @@ const Solver = (function () {
         const cp = I(e.cp), cn = I(e.cn);
         if (cp >= 0) Ar[row * N + cp] -= e.g;
         if (cn >= 0) Ar[row * N + cn] += e.g;
+        if (refl) { // ideal transformer: secondary current is reflected into the primary
+          if (cp >= 0) Ar[cp * N + row] -= e.g;
+          if (cn >= 0) Ar[cn * N + row] += e.g;
+        }
       }
     });
     const [xr, xi] = csolve(N, Ar, Ai, br, bi);

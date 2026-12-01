@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controls Troubleshooting Simulator</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14191f">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <div id="menu-screen">
@@ -13,7 +17,7 @@
       <h1>⚡ Controls Troubleshooting Simulator</h1>
       <p>Walk up to a broken machine, read the prints, grab your meter and find the fault. Every reading comes from a real circuit simulation — 480 V three-phase power, a 120 V control transformer, hard-wired relay logic and a 24 VDC PLC.</p>
       <div class="hero-feat">
-        <span>📏 Multimeter: V~ / V⎓ / Ω</span><span>🧲 Clamp-on ammeter</span><span>🔒 Lockout / tagout</span><span>📐 Live schematics</span><span>💻 PLC online view</span>
+        <span>📏 Multimeter: V~ / V⎓ / Ω / LoZ / MΩ</span><span>🧲 AC/DC clamp on any wire</span><span>🌡 Thermal camera</span><span>📈 Power-quality meter</span><span>🎛 Loop calibrator</span><span>🔒 Lockout / tagout</span><span>📐 Live schematics</span><span>💻 PLC online + forcing</span>
       </div>
     </div>
   </header>
@@ -71,7 +75,8 @@
         <div class="card-h">📋 Work order</div>
         <div id="wo-text"></div>
         <div id="hints"></div>
-        <button class="btn small" id="btn-hint">💡 Hint</button>
+        <div class="wo-btns"><button class="btn small" id="btn-hint">💡 Hint</button><button class="btn small" id="btn-op">🗣 Ask the operator</button></div>
+        <div id="drill" hidden></div>
       </div>
       <div class="card">
         <div class="seg">
@@ -80,6 +85,9 @@
           <button data-tool="clamp">🧲 Clamp</button>
           <button data-tool="ncvt">🖊 Tick tester</button>
           <button data-tool="rot">🔄 Rotation</button>
+          <button data-tool="thermal">🌡 Thermal cam</button>
+          <button data-tool="pq">📈 Power quality</button>
+          <button data-tool="cal">🎛 Loop calibrator</button>
         </div>
         <div id="tool-help" class="small"></div>
       </div>
@@ -95,7 +103,8 @@
         </div>
         <div class="clampm" id="aux-clamp">
           <div class="clamp-jaw"></div>
-          <div class="lcd small-lcd"><span id="clamp-val">- -</span><span>A~</span></div>
+          <div class="lcd small-lcd"><span id="clamp-val">- -</span><span id="clamp-unit">A~</span></div>
+          <div class="cmodes"><button data-cmode="AC" class="active" title="AC amps">A~</button><button data-cmode="DC" title="DC amps (Hall-effect jaw)">A⎓</button></div>
           <div id="clamp-where" class="small">not clamped</div>
           <button id="clamp-clear" class="btn tiny">Remove</button>
         </div>
@@ -109,6 +118,28 @@
           <div id="rot-dir" class="rot-dir">- -</div>
           <div id="rot-where" class="small">clip L1, L2, L3</div>
           <button id="rot-clear" class="btn tiny">Remove</button>
+        </div>
+        <div class="auxw therm" id="aux-thermal" hidden>
+          <div class="tw-row"><div class="lcd small-lcd"><span id="th-val">- -</span><span>°C</span></div>
+            <div><div id="th-where" class="small">click a component or terminal for a spot reading</div><div class="small">Hottest in view: <b id="th-max">--</b></div></div></div>
+          <div class="th-scale"><span id="th-lo">20</span><i></i><span id="th-hi">120</span> °C</div>
+        </div>
+        <div class="auxw pqm" id="aux-pq" hidden>
+          <div class="pq-grid">
+            <div><small>V 1-2</small><b id="pq-v12">--</b></div><div><small>V 2-3</small><b id="pq-v23">--</b></div><div><small>V 3-1</small><b id="pq-v31">--</b></div>
+            <div><small>Unbalance</small><b id="pq-unb">--</b></div><div><small>Freq</small><b id="pq-hz">--</b></div><div><small>THD-V</small><b id="pq-thd">--</b></div>
+          </div>
+          <svg id="pq-scope" viewBox="0 0 240 70" preserveAspectRatio="none"></svg>
+          <div class="small" id="pq-rec">Recorder: clip L1, L2, L3</div>
+          <div class="small" id="pq-where"></div>
+          <button id="pq-clear" class="btn tiny">Remove clips / reset recorder</button>
+        </div>
+        <div class="auxw calm" id="aux-cal" hidden>
+          <div class="cal-modes"><button data-calmode="MEAS" class="active">Measure mA (in series)</button><button data-calmode="SIM">Simulate / source</button></div>
+          <div class="tw-row"><div class="lcd small-lcd"><span id="cal-val">- -</span><span id="cal-unit">mA</span></div>
+            <label class="small" id="cal-set-wrap" hidden>Output <input type="number" id="cal-set" value="12" step="0.1"> <span id="cal-set-unit">mA</span></label></div>
+          <div id="cal-where" class="small">Measure: click a terminal, then pick the conductor to break into.</div>
+          <button id="cal-clear" class="btn tiny">Disconnect calibrator</button>
         </div>
       </div>
       <div class="card note-card"><div id="note"></div></div>
@@ -127,6 +158,7 @@
 <script src="js/components3.js"></script>
 <script src="js/components4.js"></script>
 <script src="js/components5.js"></script>
+<script src="js/components6.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/machines.js"></script>
@@ -137,7 +169,10 @@
 <script src="js/paths.js"></script>
 <script src="js/app.js"></script>
 <script src="js/app2.js"></script>
+<script src="js/app3.js"></script>
 <script src="js/library.js"></script>
 <script src="js/home.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/learn.js"></script>
 </body>
 </html>
