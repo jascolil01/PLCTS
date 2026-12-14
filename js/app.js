@@ -770,6 +770,7 @@ const App = {
         const best = store.get('best', {});
         if (!best[this.sc.id] || best[this.sc.id].score < score) { best[this.sc.id] = { score, stars }; store.set('best', best); }
       }
+      this.reviewNote = '';
       if (!this.tutorial && !this.opts.drill) this.recordJob({ id: this.sc.id, fixed, score, time: el_, safety: st.safety.length + (st.ohmLive ? 1 : 0) + (st.ppe && st.ppe.pen ? 1 : 0), hints: st.hints, unneeded: st.parts.filter(p => !p.needed).length, daily: this.daily });
       const xp = this.computeExpert(this.sc);
       const partsCost = st.parts.reduce((a, p) => a + p.cost, 0);
@@ -780,6 +781,7 @@ const App = {
         <h3>${this.sc.title}</h3>
         <p class="explain">${this.sc.explain}</p>
         ${this.daily ? '<p class="small">📅 Daily challenge</p>' : ''}
+        ${this.reviewNote ? `<p class="rv-note">${this.reviewNote}</p>` : ''}
         <table class="pen">${items.length ? items.map(([t, v]) => `<tr><td>${t}</td><td>${v}</td></tr>`).join('') : '<tr><td>Clean job — no deductions!</td><td></td></tr>'}</table>
         <p class="small">Time ${fmtTime(el_)} · Parts used $${partsCost} · Readings taken ${document.querySelectorAll('.log-e.reading').length}</p>
         ${!fixed ? `<p class="small">${s.activeFaults().length ? 'The fault is still present.' : 'The fault was fixed, but the machine was not left ready to run: ' + notReady.join(', ') + '.'} Read the explanation above, then try again.</p>` : ''}

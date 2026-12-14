@@ -87,10 +87,10 @@ Object.assign(App, {
     this.start(sc.id, !!(opts && opts.hide), Object.assign({ sc, label: '🧩 Double trouble', color: '#6a1b9a' }, opts || {}));
   },
   randomCombo() {
-    const machines = [...new Set(SCENARIOS.map(s => s.machine))];
+    const machines = Track.machines();
     for (let n = 0; n < 80; n++) {
       const m = pickR(machines);
-      const pool = SCENARIOS.filter(s => s.machine === m);
+      const pool = Track.scenarios().filter(s => s.machine === m);
       const a = pickR(pool), b = pickR(pool);
       if (a !== b && comboOK([a.id, b.id])) return [a.id, b.id];
     }
@@ -99,7 +99,8 @@ Object.assign(App, {
   startShift() {
     const ids = [], ms = new Set();
     let guard = 0;
-    while (ids.length < 3 && guard++ < 200) { const s = pickR(SCENARIOS); if (!ms.has(s.machine)) { ms.add(s.machine); ids.push(s.id); } }
+    const pool = Track.scenarios(), need = Math.min(3, Track.machines().length);
+    while (ids.length < 3 && guard++ < 400) { const s = pickR(pool); if (need < 3 && !ids.includes(s.id) && ms.size >= need) { ids.push(s.id); continue; } if (!ms.has(s.machine)) { ms.add(s.machine); ids.push(s.id); } }
     this.shiftState = { ids, i: 0, res: [] };
     this.nextCall();
   },
@@ -344,7 +345,7 @@ Object.assign(App, {
 
   /* ---------- scenario builder ---------- */
   openBuilder() {
-    const ms = [...new Set(SCENARIOS.map(s => s.machine))];
+    const ms = Track.machines();
     $('#modal').innerHTML = `<div class="modal-card builder"><h2>🧪 Scenario builder</h2>
       <p class="small">Plant up to three faults on one machine, write your own work order, then play it or send the link to a friend. Faults that would fight each other (same part) are blocked.</p>
       <label>Machine <select id="bd-m">${ms.map(m => `<option value="${m}">${MACHINES[m]().name}</option>`).join('')}</select></label>
@@ -454,7 +455,7 @@ Object.assign(App, {
     $('#qp-dbl').onclick = () => { const ids = this.randomCombo(); if (ids) this.startCombo(ids, { hide: true }); };
     $('#qp-shf').onclick = () => this.startShift();
     $('#qp-drl').onclick = () => {
-      const ms = [...new Set(SCENARIOS.map(s => s.machine))];
+      const ms = Track.machines();
       const best = store.get('drills', {});
       $('#modal').innerHTML = `<div class="modal-card"><h2>📐 Print-reading drills</h2><p class="small">10 questions: trace wire numbers between the print and the real panel, and identify devices. Pick a machine:</p>
         <div class="drill-pick">${ms.map(m => `<button class="btn" data-dm="${m}">${MACHINES[m]().name}${best[m] !== undefined ? ` <span class="small">best ${best[m]}</span>` : ''}</button>`).join('')}</div>

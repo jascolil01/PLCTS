@@ -103,10 +103,11 @@ Object.assign(App, {
   openLearn(tab, id) {
     tab = tab || 'primers';
     const prim = PRIMERS.find(p => p.id === id) || PRIMERS[0];
+    const plist = Track.primers().includes(prim) ? Track.primers() : Track.primers().concat([prim]);
     $('#modal').innerHTML = `<div class="modal-card learn"><h2>📚 Learn</h2>
       <nav class="tabs ltabs"><button data-lt="primers" class="${tab === 'primers' ? 'active' : ''}">Primers</button><button data-lt="calcs" class="${tab === 'calcs' ? 'active' : ''}">Calculators</button></nav>
       <div class="learn-body">${tab === 'primers'
-        ? `<div class="lr-list">${PRIMERS.map(p => `<button class="${p === prim ? 'on' : ''}" data-pr="${p.id}">${p.t}</button>`).join('')}</div><article class="lr-art"><h3>${prim.t}</h3>${prim.b}</article>`
+        ? `<div class="lr-list">${plist.map(p => `<button class="${p === prim ? 'on' : ''}" data-pr="${p.id}">${p.t}</button>`).join('')}</div><article class="lr-art"><h3>${prim.t}</h3>${prim.b}</article>`
         : `<div class="calcs">${CALCS.map(c => `<div class="calc" data-calc="${c.id}"><h4>${c.t}</h4>${c.f.map(([k, l, d]) => `<label>${l}<input data-k="${k}" ${typeof d === 'string' ? 'type="text"' : 'type="number" step="any"'} value="${d !== undefined ? d : ''}"></label>`).join('')}<div class="calc-out small">${c.note || ''}</div></div>`).join('')}</div>`}</div>
       <div class="modal-btns"><button class="btn primary" id="lr-close">Close</button></div></div>`;
     $('#modal').style.display = 'flex';

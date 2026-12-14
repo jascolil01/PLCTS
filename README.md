@@ -22,6 +22,9 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## What's on the home page
 
+- **Training track** switch: **Industrial automation** (13 levels, 325 scenarios) or **HVAC/R** (25 scenarios). Random fault, the daily challenge, Double trouble, Breakdown shift, drills, the builder, progress, badges and the component library only use the track you pick. The choice is saved in your browser
+- **Review queue** (spaced repetition): a job you don't fix, use hints on, take a safety hit on or score under 800 comes back 1 day later. Clean replays push it out to 3 and then 7 days until it's mastered; a miss starts it over
+- **Difficulty tags**: every scenario is Easy, Medium or Hard within its level (`js/track.js`), with a filter on each level card
 - **Guided tutorial** that walks you through a full job step by step
 - **Random fault** from every scenario, and a **daily challenge** that's the same for everyone each day
 - **Component of the day** (33 components) with how it works, common failures, how to test it, a YouTube link and a "try a fault" button. Pin a specific video by setting `video` on an entry in `js/library.js`
@@ -91,6 +94,7 @@ js/paths.js       expert troubleshooting path for every scenario
 js/schematics2.js prints for the specialty machines
 js/library.js     component-of-the-day library
 js/home.js        home page, progress, badges, tutorial
+js/track.js       training tracks, difficulty tags, review queue
 js/app2.js        expert path, PPE briefing, LOTO checklist
 js/audio.js       sound effects
 js/schematics.js  electrical prints
