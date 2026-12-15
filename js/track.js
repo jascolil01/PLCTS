@@ -38,6 +38,7 @@ const DIFFICULTY = {
   tp1: 1, tp2: 3, tp3: 3, tp4: 3, tp5: 3, tp6: 1, tp7: 1, tp8: 2, tp9: 1, tp10: 3, tp11: 1, tp12: 2, tp13: 2, tp14: 2, tp15: 2, tp16: 2, tp17: 2, tp18: 3, tp19: 1, tp20: 3, tp21: 1, tp22: 2, tp23: 2, tp24: 1, tp25: 3,
   sb1: 2, sb2: 3, sb3: 2, sb4: 2, sb5: 1, sb6: 1, sb7: 2, sb8: 1, sb9: 3, sb10: 3, sb11: 3, sb12: 3, sb13: 1, sb14: 3, sb15: 1, sb16: 2, sb17: 1, sb18: 2, sb19: 1, sb20: 3, sb21: 2, sb22: 3, sb23: 1, sb24: 2, sb25: 2,
   nw1: 3, nw2: 3, nw3: 3, nw4: 3, nw5: 1, nw6: 2, nw7: 2, nw8: 2, nw9: 1, nw10: 3, nw11: 3, nw12: 1, nw13: 2, nw14: 2, nw15: 2, nw16: 1, nw17: 1, nw18: 3, nw19: 3, nw20: 2, nw21: 2, nw22: 2, nw23: 2, nw24: 1, nw25: 1,
+  fp1: 2, fp2: 1, fp3: 2, fp4: 1, fp5: 3, fp6: 3, fp7: 3, fp8: 1, fp9: 1, fp10: 2, fp11: 2, fp12: 2, fp13: 3, fp14: 1, fp15: 2, fp16: 1, fp17: 2, fp18: 2, fp19: 3, fp20: 3, fp21: 1, fp22: 2, fp23: 1, fp24: 3, fp25: 2,
 };
 const diffOf = (sc) => DIFFICULTY[sc.id] || 2;
 

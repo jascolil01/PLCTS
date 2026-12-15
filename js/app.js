@@ -109,7 +109,7 @@ const App = {
     document.querySelector('[data-tab="plc"]').hidden = !this.def.tags;
     this.buildScene();
     this.prints = Schematic.build(sc.machine, $('#print-svg'));
-    if (this.def.tags) { const pc = this.def.comps.find(c => c.id === 'PLC'); this.plcView = PlcView.build($('#plc-view'), pc.program, this.def.tags, pc.type === 'plc2'); }
+    if (this.def.tags) { const pc = this.def.comps.find(c => c.id === 'PLC'); this.plcView = PlcView.build($('#plc-view'), pc.program, this.def.tags, pc.type === 'plc2', pc.brand); }
     else this.plcView = null;
     this.showTab('scene');
     this.setTool('hand');
@@ -181,7 +181,7 @@ const App = {
         el('circle', { cx: ax, cy: ay, r: 6.5, class: 'screw' }, tg);
         el('line', { x1: ax - 4, y1: ay, x2: ax + 4, y2: ay, stroke: '#555', 'stroke-width': 1.5 }, tg);
         const hit = el('circle', { cx: ax, cy: ay, r: 11, class: 'hit', 'data-term': id }, tg);
-        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : -14), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : n }, tg);
+        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : -14), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : (T.tlabel ? T.tlabel(c, n) : n) }, tg);
         hit.addEventListener('click', (e) => { e.stopPropagation(); if (this.dragMoved) return; this.onTerm(id, e); });
         hit.addEventListener('pointerenter', (e) => this.tip(e, this.termLabel(id)));
         hit.addEventListener('pointermove', (e) => this.tip(e, this.termLabel(id)));
@@ -198,6 +198,7 @@ const App = {
     let name = c.label || c.legend || c.id;
     let tn = p.n;
     if (c.type === 'tb') { tn = `${p.n.slice(0, -1)} (${p.n.endsWith('a') ? 'panel side' : 'field side'})`; }
+    else if (TYPES[c.type].tlabel) tn = TYPES[c.type].tlabel(c, p.n);
     const w = this.wireAt[id];
     return `<b>${name}</b> · terminal ${tn}${w !== undefined ? ` · wire <b>${w}</b>` : ''}`;
   },
@@ -375,7 +376,7 @@ const App = {
     if (this.def.ready) why.push(...this.def.ready(s));
     return why;
   },
-  shortTerm(id) { const p = this.termPos[id]; if (!p) return id; return `${p.c.label || p.c.legend || p.c.id} ${p.c.type === 'tb' ? p.n.slice(0, -1) + (p.n.endsWith('a') ? '(panel)' : '(field)') : p.n}`; },
+  shortTerm(id) { const p = this.termPos[id]; if (!p) return id; return `${p.c.label || p.c.legend || p.c.id} ${p.c.type === 'tb' ? p.n.slice(0, -1) + (p.n.endsWith('a') ? '(panel)' : '(field)') : (TYPES[p.c.type].tlabel ? TYPES[p.c.type].tlabel(p.c, p.n) : p.n)}`; },
 
   setTool(t) {
     this.tool = t;

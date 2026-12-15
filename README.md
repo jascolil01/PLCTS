@@ -22,9 +22,10 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## What's on the home page
 
-- **Training track** switch: **Industrial automation** (13 levels, 325 scenarios) or **HVAC/R** (25 scenarios). Random fault, the daily challenge, Double trouble, Breakdown shift, drills, the builder, progress, badges and the component library only use the track you pick. The choice is saved in your browser
+- **Training track** switch: **Industrial automation** (14 levels, 350 scenarios) or **HVAC/R** (25 scenarios). Random fault, the daily challenge, Double trouble, Breakdown shift, drills, the builder, progress, badges and the component library only use the track you pick. The choice is saved in your browser
 - **Review queue** (spaced repetition): a job you don't fix, use hints on, take a safety hit on or score under 800 comes back 1 day later. Clean replays push it out to 3 and then 7 days until it's mastered; a miss starts it over
 - **Difficulty tags**: every scenario is Easy, Medium or Hard within its level (`js/track.js`), with a filter on each level card
+- **Wiring Lab**: 11 hands-on lessons where you run the wires yourself (click a terminal, then another), power up and let the circuit simulator grade it — pilot light, jog, 3-wire start/stop seal-in, overload + run light, 3-phase motor power, control transformer with X2 bonding, pushbutton into an Allen-Bradley input, PNP prox into a Siemens S7-1200, PLC output to a solenoid, 2-wire 4-20 mA loop, dual-channel E-stop with a safety relay. It catches shorts, crossed phases, missing seal-ins, floating secondaries and single-channel E-stops, with hints and a show-answer overlay
 - **Guided tutorial** that walks you through a full job step by step
 - **Random fault** from every scenario, and a **daily challenge** that's the same for everyone each day
 - **Component of the day** (33 components) with how it works, common failures, how to test it, a YouTube link and a "try a fault" button. Pin a specific video by setting `video` on an entry in `js/library.js`
@@ -50,7 +51,7 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## Difficulty levels
 
-350 scenarios, 25 in each of 14 levels:
+375 scenarios, 25 in each of 15 levels:
 
 - **Beginner** – lamps, fuses, E-stops, limit switches, air supply, sensor basics; live-voltage prints and cheap hints
 - **Intermediate** – contacts, seal-in circuits, loose wiring, timers, relays, solenoid valves, pressure switches
@@ -65,6 +66,7 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 - **Compressed Air** – load/unload compressor: pressure switch, unloader and drain solenoids, drain timer, high-temperature switch, receiver and safety valve
 - **Standby Power** – diesel generator (battery, charger, block heater, controller shutdowns) and automatic transfer switch (time delays, sensing, rotation); two-source lockout
 - **Industrial Networks** – EtherNet/IP conveyor: PLC, managed switch, remote I/O, networked drive, HMI; link LEDs, ping, cable tester, IPs, VLANs, keying, noise
+- **Food Processing** – a washdown pack line with a metal detector, air-blast reject and reject-confirm on an **Allen-Bradley CompactLogix**-style PLC (`Local:1:I.Data.3` addressing, Logix-style online view), and a caustic **CIP skid** on a **Siemens S7-1200**-style PLC (`%I0.3`, DI/DQ/1M/3L+ terminals, TIA-style tags): sensitivity and balance faults, reject bins, route proving, temperature scaling, dosing, rotation, strainers
 - **Thermal Probes** – batch oven: type K thermocouple, PID controller and SSR, latching high-limit, 3-wire RTD recorder, airflow switch, motor PTC relay
 
 Other ways to play: **Double trouble** (two faults at once), **Breakdown shift** (three calls with a downtime bill),
@@ -95,6 +97,11 @@ js/schematics2.js prints for the specialty machines
 js/library.js     component-of-the-day library
 js/home.js        home page, progress, badges, tutorial
 js/track.js       training tracks, difficulty tags, review queue
+js/components13.js Allen-Bradley / Siemens PLC faces and terminal names
+js/components14.js food-line parts: pack conveyor, metal detector, CIP skid, dosing pump
+js/machines3.js   food-processing machines R (AB) and S (Siemens)
+js/scenarios3.js  Food Processing level
+js/wirelab.js     Wiring Lab lessons, bench supplies and grader
 js/app2.js        expert path, PPE briefing, LOTO checklist
 js/audio.js       sound effects
 js/schematics.js  electrical prints
