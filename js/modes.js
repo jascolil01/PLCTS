@@ -34,7 +34,7 @@ function faultInfo(f) {
   if (/^(param_|cfg_|lowSetting|badSet|highSp|span|tap600|darkOn|lowSens|wrongRating|wrongCoil|npn|setpoint|wrongType|addr|ipDup|baud|tcType|scale|modeWrong|wrongSize|lowSet|subnet|hmiDup|leftOff|selOff|tdne|tden|sense1|govern|inhibit|portOff|ip|mask|rpi|keying|cmdSrc|refSrc|progMode|hmiIp|inType|offset|hlSet|cycle|rtdType)/.test(k)) return { cat: 'setting', comp: id };
   if (/^(reversed|swapAB|lowV|noShield|bypass|wrongTerm|crossed|noTerm|phaseSwap|unplugged|wrongPort|present|routing|copper|tooLong)/.test(k)) return { cat: 'wiring', comp: id };
   if (/^(wet|gnd)/.test(k)) return { cat: 'insul', comp: id };
-  if (/^(jam|slip|misalign|marginal|gap|dirty|stuckDown|stuckUp|rag|bent|coupling|paddle|foam|echo|mechJam|bearing|hot$|fan$|low$|closed|slack|surge|clog|ice|dirtyCoil|filter|beltLoose|leakAir|drainStuck|fuel|airLock|lowRef|blocked|lowCharge|lowFuel|coolant|chkValve|intake|reliefLow|senseLine|plantLeak|cooler|probeDepth|afsTube|belt|inletBlocked|routing|loop|tooLong)/.test(k)) return { cat: 'mech', comp: id };
+  if (/^(jam|slip|misalign|marginal|gap|dirty|stuckDown|stuckUp|rag|bent|coupling|paddle|foam|echo|mechJam|bearing|hot$|fan$|low$|closed|slack|surge|clog|ice|dirtyCoil|filter|beltLoose|leakAir|drainStuck|fuel|airLock|lowRef|blocked|lowCharge|lowFuel|coolant|chkValve|intake|reliefLow|senseLine|plantLeak|cooler|probeDepth|afsTube|belt|inletBlocked|routing|loop|tooLong|lowTank|steamOff|drum|spray|binOut|balance)/.test(k)) return { cat: 'mech', comp: id };
   return { cat: 'part', comp: id };
 }
 
@@ -79,7 +79,7 @@ function comboOK(ids) {
 }
 
 /* ---------- breakdown shift ---------- */
-const DOWNTIME_RATE = { A: 150, B: 220, C: 150, D: 300, E: 260, F: 200, G: 280, H: 240, I: 200, J: 320 };
+const DOWNTIME_RATE = { A: 150, B: 220, C: 150, D: 300, E: 260, F: 200, G: 280, H: 240, I: 200, J: 320, R: 400, S: 250 };
 
 Object.assign(App, {
   startCombo(ids, opts) {
