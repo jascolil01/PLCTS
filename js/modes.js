@@ -80,7 +80,7 @@ function comboOK(ids) {
 }
 
 /* ---------- breakdown shift ---------- */
-const DOWNTIME_RATE = { A: 150, B: 220, C: 150, D: 300, E: 260, F: 200, G: 280, H: 240, I: 200, J: 320, R: 400, S: 250 };
+const DOWNTIME_RATE = { A: 150, B: 220, C: 150, D: 300, E: 260, F: 200, G: 280, H: 240, I: 200, J: 320, R: 400, S: 250, T: 350, U: 400, V: 380, W: 300, X: 320 };
 
 Object.assign(App, {
   startCombo(ids, opts) {
