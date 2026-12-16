@@ -78,5 +78,82 @@
       return k.segs;
     };
   }
-  Object.assign(SchematicsExtra, { T: netMachine('ab'), U: netMachine('s7') });
+  function V(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1440, 1180, 'LINE 6 CHECKWEIGHER & REJECT', 'F-601');
+    power(k, [90, 140, 190], '2 HP weigh conveyor', 3.4);
+    plcSheet(k, {
+      brand: 'ab', plcTitle: 'PLC-CW6 CompactLogix', plcSub: 'slot 1 DC IN · slot 2 DC OUT · slot 3 AI',
+      inputs: [
+        { t: 'I0', w: '120', s: 'pbno', lab: 'START', a: 'START.3', b: 'START.4', sub: '3-4' },
+        { t: 'I1', w: '121', s: 'pbnc', lab: 'STOP', a: 'STOP.1', b: 'STOP.2', sub: '1-2' },
+        { t: 'I2', w: '122', s: 'pbno', lab: 'RESET', a: 'RESET.3', b: 'RESET.4' },
+        { t: 'I3', w: '123', s: 'sens', lab: 'PE1', a: 'PE1.BN', b: 'PE1.BK', sub: 'infeed' },
+        { t: 'I4', w: '124', s: 'no', lab: 'CW1 UNDER', a: 'CW.R1', b: 'CW.R2', sub: 'R1-R2 (pulse)' },
+        { t: 'I5', w: '125', s: 'sens', lab: 'PE2', a: 'PE2.BN', b: 'PE2.BK', sub: 'bin chute' },
+        { t: 'I6', w: '126', s: 'sens', lab: 'PRX1', a: 'BIN.BN', b: 'BIN.BK', sub: 'bin locked' },
+        { t: 'I7', w: '127', s: 'no', lab: 'CW1 OK', a: 'CW.H1', b: 'CW.H2', sub: 'H1-H2 (held closed)' },
+      ],
+      outputs: [
+        { t: 'Q0', w: '160', items: [{ s: 'nc', lab: 'OL1', a: 'OL.95', b: 'OL.96', sub: '95-96', w: '165' }], load: { s: 'coil', lab: 'M1', a: 'M.A1', ret: 'M.A2', sub: 'weigh conveyor' } },
+        { t: 'Q1', w: '161', load: { s: 'coil', lab: 'SOL1', a: 'SOL.1', ret: 'SOL.2', sub: 'reject blast' } },
+        { t: 'Q2', w: '162', load: { s: 'lamp', letter: 'G', lab: 'RUNNING', a: 'PLG.X1', ret: 'PLG.X2' } },
+        { t: 'Q3', w: '163', load: { s: 'lamp', letter: 'A', lab: 'FAULT', a: 'PLR.X1', ret: 'PLR.X2' } },
+      ],
+      ai: [{ t: 'AI0', w: '130', lab: 'CW1 AO', a: 'CW.AO+', b: 'CW.AO-', range: '0-1000 g' }],
+      title2: 'SEQUENCE (Logix ladder, tags aliased to I/O)',
+      notes: [
+        '• Line_Run needs CW_Healthy (I7) and Reject_Bin_Locked (I6).',
+        '• CW1 decides: a pack under the limit pulses R1-R2 → Reject_Pending → blast after 2.2 s.',
+        '• Reject_Confirm_PE (I5) must see the pack drop within 3.5 s or the line FAULTS.',
+        '• QA: limit 490 g for a 500 g pack. A 470 g test pack must be rejected every check.',
+        '• Calibrate span ONLY with the certified 500 g weight. Zero with the table empty and clean.',
+        '• Nothing may touch the weigh table (guards, cables, product build-up).',
+        '• Load cell 2 mV/V, 1 kg, 10 V excitation: 500 g ≈ 10 mV.',
+      ],
+    });
+    // load cell loop
+    const Y = 1010;
+    k.T(40, Y, 'LOAD CELL LC1 → CW1 (shielded 4-core)', 'stb2', 'start');
+    [['EX+', 'red', '301', 'CW.EX+'], ['EX−', 'black', '302', 'CW.EX-'], ['SIG+', 'green', '303', 'LC.S+'], ['SIG−', 'white', '304', 'LC.S-']].forEach(([t, col, w, term], i) => {
+      const y = Y + 30 + i * 26;
+      k.L([[260, y], [700, y]], term); k.wn(480, y, w); k.T(250, y + 4, `CW1 ${t}`, 'sts', 'end'); k.T(710, y + 4, `LC1 ${t} (${col})`, 'sts', 'start');
+    });
+    return k.segs;
+  }
+
+  function W(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1440, 1050, 'CASE SEALER CS-1 & HOT-MELT', 'F-701');
+    power(k, [90, 140, 190], '2 HP sealer drive', 3.4);
+    [90, 140].forEach((fx, i) => { const x = 270 + i * 40; k.dot(fx, 232 + i * 10); k.L([[fx, 232 + i * 10], [x, 232 + i * 10], [x, 330]], `F${i + 1}.2`); k.wnv(x, 280, `7L${i + 1}`); });
+    k.box(250, 330, 100, 56, ''); k.T(300, 352, 'HM1 hot-melt', 'stb2'); k.T(300, 368, '480 V 1Φ · 3 kW tank', 'sts');
+    plcSheet(k, {
+      brand: 's7', plcTitle: 'PLC-CS1 S7-1200', plcSub: 'CPU 1214C DC/DC/DC + SM 1231 AI',
+      inputs: [
+        { t: 'I0', w: '120', s: 'pbno', lab: 'START', a: 'START.3', b: 'START.4', sub: '3-4' },
+        { t: 'I1', w: '121', s: 'pbnc', lab: 'STOP', a: 'STOP.1', b: 'STOP.2', sub: '1-2' },
+        { t: 'I2', w: '122', s: 'pbno', lab: 'RESET', a: 'RESET.3', b: 'RESET.4' },
+        { t: 'I3', w: '123', s: 'sens', lab: 'PE1', a: 'PE1.BN', b: 'PE1.BK', sub: 'case at gun' },
+        { t: 'I4', w: '124', s: 'sens', lab: 'PE2', a: 'PE2.BN', b: 'PE2.BK', sub: 'flap up' },
+        { t: 'I5', w: '125', s: 'no', lab: 'HM1 READY', a: 'HMU.R1', b: 'HMU.R2', sub: 'RDY 1-2' },
+      ],
+      outputs: [
+        { t: 'Q0', w: '160', items: [{ s: 'nc', lab: 'OL1', a: 'OL.95', b: 'OL.96', sub: '95-96', w: '165' }], load: { s: 'coil', lab: 'M1', a: 'M.A1', ret: 'M.A2', sub: 'sealer drive' } },
+        { t: 'Q1', w: '161', load: { s: 'coil', lab: 'GUN1', a: 'GUN.1', ret: 'GUN.2', sub: 'glue gun 24 V' } },
+        { t: 'Q2', w: '162', load: { s: 'lamp', letter: 'G', lab: 'RUNNING', a: 'PLG.X1', ret: 'PLG.X2' } },
+        { t: 'Q3', w: '163', load: { s: 'lamp', letter: 'A', lab: 'FAULT', a: 'PLR.X1', ret: 'PLR.X2' } },
+      ],
+      ai: [{ t: 'AI0', w: '130', lab: 'HM1 mA', a: 'HMU.AO+', b: 'HMU.AO-', range: '0-250 °C' }],
+      title2: 'SEQUENCE (TIA LAD, symbolic tags)',
+      notes: [
+        '• "Sealer_Run" needs "HotMelt_Ready" (%I0.5): tank, hose and gun at temperature, level OK.',
+        '• "Glue_Gun_1" (%Q0.1) fires while PE1 sees a case and the tank is ≥ 150 °C.',
+        '• FAULT: flap up at PE2 for 1 s, or glue temperature < 150 °C for 3 s while running.',
+        '• Glue spec: application 170-180 °C (setpoint 175). Below ~165 °C bonds fail — cases pop open.',
+        '• Hot-melt: 175 °C glue causes serious burns. Face shield + gloves; depressurize before opening the gun.',
+        '• HM1 is fed at 480 V from F1/F2 — lock out at DS1 before working on the tank or hose.',
+      ],
+    });
+    return k.segs;
+  }
+  Object.assign(SchematicsExtra, { T: netMachine('ab'), U: netMachine('s7'), V, W });
 })();
