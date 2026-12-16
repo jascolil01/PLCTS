@@ -482,3 +482,11 @@ body.drill .ferrule-txt { display: none; }
 .lr-tbl { border-collapse: collapse; font-size: 13px; margin: 8px 0; width: 100%; }
 .lr-tbl th, .lr-tbl td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
 .lr-tbl th { background: #2a343e; }
+.plc-status .dot.bad { background: #ff1744; }
+.plc-halt { color: #ff5252; }
+.plc-diag { margin: 6px 0; padding: 8px 10px; background: #10181c; border: 1px solid #37474f; border-radius: 6px; font-size: 12px; }
+.plc-diag .pd-h { font-weight: 600; margin-bottom: 4px; }
+.plc-diag .pd-f { margin: 4px 0 6px 16px; padding: 0; color: #ffab91; }
+.plc-diag .pd-t { border-collapse: collapse; width: 100%; }
+.plc-diag .pd-t td, .plc-diag .pd-t th { border-bottom: 1px solid #263238; padding: 3px 6px; text-align: left; }
+.plc-diag .ok { color: #69f0ae; } .plc-diag .bad { color: #ff8a80; }

@@ -39,6 +39,11 @@ const DIFFICULTY = {
   sb1: 2, sb2: 3, sb3: 2, sb4: 2, sb5: 1, sb6: 1, sb7: 2, sb8: 1, sb9: 3, sb10: 3, sb11: 3, sb12: 3, sb13: 1, sb14: 3, sb15: 1, sb16: 2, sb17: 1, sb18: 2, sb19: 1, sb20: 3, sb21: 2, sb22: 3, sb23: 1, sb24: 2, sb25: 2,
   nw1: 3, nw2: 3, nw3: 3, nw4: 3, nw5: 1, nw6: 2, nw7: 2, nw8: 2, nw9: 1, nw10: 3, nw11: 3, nw12: 1, nw13: 2, nw14: 2, nw15: 2, nw16: 1, nw17: 1, nw18: 3, nw19: 3, nw20: 2, nw21: 2, nw22: 2, nw23: 2, nw24: 1, nw25: 1,
   fp1: 2, fp2: 1, fp3: 2, fp4: 1, fp5: 3, fp6: 3, fp7: 3, fp8: 1, fp9: 1, fp10: 2, fp11: 2, fp12: 2, fp13: 3, fp14: 1, fp15: 2, fp16: 1, fp17: 2, fp18: 2, fp19: 3, fp20: 3, fp21: 1, fp22: 2, fp23: 1, fp24: 3, fp25: 2,
+  rc1: 2, rc2: 3, rc3: 2, rc4: 3, rc5: 3, rc6: 3, rc7: 2, rc8: 3, rc9: 2, rc10: 2, rc11: 2, rc12: 2, rc13: 3, rc14: 3, rc15: 2, rc16: 3, rc17: 3, rc18: 2, rc19: 2, rc20: 2, rc21: 2, rc22: 2, rc23: 2, rc24: 2, rc25: 2,
+  cn1: 2, cn2: 2, cn3: 3, cn4: 3, cn5: 2, cn6: 3, cn7: 2, cn8: 2, cn9: 2, cn10: 3, cn11: 1, cn12: 1, cn13: 3, cn14: 2, cn15: 1, cn16: 2, cn17: 2, cn18: 3, cn19: 2, cn20: 2, cn21: 2, cn22: 2, cn23: 2, cn24: 3, cn25: 1,
+  pk1: 2, pk2: 2, pk3: 1, pk4: 2, pk5: 2, pk6: 2, pk7: 1, pk8: 1, pk9: 2, pk10: 2, pk11: 2, pk12: 2, pk13: 2, pk14: 2, pk15: 2, pk16: 2, pk17: 1, pk18: 2, pk19: 1, pk20: 1, pk21: 2, pk22: 2, pk23: 2, pk24: 2, pk25: 3,
+  wd1: 3, wd2: 3, wd3: 3, wd4: 3, wd5: 3, wd6: 2, wd7: 2, wd8: 3, wd9: 3, wd10: 2, wd11: 2, wd12: 3, wd13: 2, wd14: 3, wd15: 3, wd16: 1, wd17: 1, wd18: 1, wd19: 3, wd20: 3, wd21: 1, wd22: 3, wd23: 3, wd24: 3, wd25: 1,
+  io1: 2, io2: 2, io3: 2, io4: 2, io5: 2, io6: 2, io7: 2, io8: 2, io9: 2, io10: 3, io11: 2, io12: 1, io13: 1, io14: 2, io15: 1, io16: 1, io17: 2, io18: 1, io19: 2, io20: 1, io21: 1, io22: 3, io23: 3, io24: 1, io25: 2,
 };
 const diffOf = (sc) => DIFFICULTY[sc.id] || 2;
 

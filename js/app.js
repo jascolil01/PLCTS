@@ -181,7 +181,7 @@ const App = {
         el('circle', { cx: ax, cy: ay, r: 6.5, class: 'screw' }, tg);
         el('line', { x1: ax - 4, y1: ay, x2: ax + 4, y2: ay, stroke: '#555', 'stroke-width': 1.5 }, tg);
         const hit = el('circle', { cx: ax, cy: ay, r: 11, class: 'hit', 'data-term': id }, tg);
-        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : -14), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : (T.tlabel ? T.tlabel(c, n) : n) }, tg);
+        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : -14), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : T.tshort ? T.tshort(c, n) : (T.tlabel ? T.tlabel(c, n) : n) }, tg);
         hit.addEventListener('click', (e) => { e.stopPropagation(); if (this.dragMoved) return; this.onTerm(id, e); });
         hit.addEventListener('pointerenter', (e) => this.tip(e, this.termLabel(id)));
         hit.addEventListener('pointermove', (e) => this.tip(e, this.termLabel(id)));
@@ -653,7 +653,9 @@ const App = {
     this.doWork(`Replaced ${c.label || c.legend} ${T.part}`, () => {
       const needed = hasFault(c);
       this.stats.parts.push({ name: `${c.label || c.legend} ${T.part}`, cost: T.cost, needed });
-      c.f = {};
+      const keep = {};
+      for (const k in c.f) if (c.f[k] && typeof ROOT !== 'undefined' && ROOT[k] && ROOT[k].keep) keep[k] = true;
+      c.f = keep;
       if (c.type === 'overload') { c.tripped = false; c.heat = 0; }
       this.say(`You installed a new ${T.part} for ${c.label || c.legend}. ($${T.cost})`);
     });

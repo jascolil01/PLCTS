@@ -152,5 +152,5 @@
     return k.segs;
   }
   function PRX() { return 1300; }
-  Object.assign(SchematicsExtra, { R, S });
+  Object.assign(SchematicsExtra, { R, S, _fp: { sheet, power, plcSheet, addr } });
 })();
