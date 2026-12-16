@@ -4,8 +4,8 @@ const PlcView = (function () {
   const CW = 120, RH = 74;
   let B = null, TN = {};
   const ADDR = {
-    ab: (t) => { let m; if ((m = /^I0\.(\d)$/.exec(t))) return `Local:1:I.Data.${m[1]}`; if ((m = /^Q0\.(\d)$/.exec(t))) return `Local:2:O.Data.${m[1]}`; if ((m = /^AI(\d)$/.exec(t))) return `Local:3:I.Ch${m[1]}Data`; return ''; },
-    s7: (t) => { let m; if ((m = /^I0\.(\d)$/.exec(t))) return `%I0.${m[1]}`; if ((m = /^Q0\.(\d)$/.exec(t))) return `%Q0.${m[1]}`; if ((m = /^AI(\d)$/.exec(t))) return `%IW${96 + 2 * m[1]}`; return ''; },
+    ab: (t) => { let m; if (t === 'AI4') return 'RIO1:3:I.Ch0Data'; if ((m = /^I1\.(\d)$/.exec(t))) return `RIO1:1:I.Pt0${m[1]}.Data`; if ((m = /^Q1\.(\d)$/.exec(t))) return `RIO1:2:O.Pt0${m[1]}.Data`; if ((m = /^I0\.(\d)$/.exec(t))) return `Local:1:I.Data.${m[1]}`; if ((m = /^Q0\.(\d)$/.exec(t))) return `Local:2:O.Data.${m[1]}`; if ((m = /^AI(\d)$/.exec(t))) return `Local:3:I.Ch${m[1]}Data`; return ''; },
+    s7: (t) => { let m; if (t === 'AI4') return '%IW256'; if ((m = /^I1\.(\d)$/.exec(t))) return `%I2.${m[1]}`; if ((m = /^Q1\.(\d)$/.exec(t))) return `%Q2.${m[1]}`; if ((m = /^I0\.(\d)$/.exec(t))) return `%I0.${m[1]}`; if ((m = /^Q0\.(\d)$/.exec(t))) return `%Q0.${m[1]}`; if ((m = /^AI(\d)$/.exec(t))) return `%IW${96 + 2 * m[1]}`; return ''; },
   };
   const addr = (t) => (B && ADDR[B] ? ADDR[B](t) : '') || t;
   const ident = (t) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(TN[t] || '');
@@ -145,7 +145,12 @@ const PlcView = (function () {
         }
         const s = document.getElementById('plc-status');
         const nf = Object.keys(plc.forces || {}).length;
-        if (s) s.innerHTML = (on ? `<span class="dot on"></span> ONLINE — ${plc.label} in RUN mode${B === 'ab' ? ' · Logix-style ladder (tags with I/O aliases)' : B === 's7' ? ' · TIA-style LAD (symbolic tags, % addresses)' : ''}` : `<span class="dot"></span> NO COMMUNICATION — ${plc.label} has no power`) + (nf ? `<span class="plc-force-warn">⚠ FORCES ENABLED (${nf})</span>` : ' <span class="small">· click an I/O point to force it</span>');
+        if (s) s.innerHTML = (on && plc.halt ? `<span class="dot bad"></span> ONLINE — ${plc.label}: <b class="plc-halt">${plc.halt}</b> (program not scanning, outputs off)` : on ? `<span class="dot on"></span> ONLINE — ${plc.label} in RUN mode${B === 'ab' ? ' · Logix-style ladder (tags with I/O aliases)' : B === 's7' ? ' · TIA-style LAD (symbolic tags, % addresses)' : ''}` : `<span class="dot"></span> NO COMMUNICATION — ${plc.label} has no power`) + (nf ? `<span class="plc-force-warn">⚠ FORCES ENABLED (${nf})</span>` : ' <span class="small">· click an I/O point to force it</span>');
+        if (s && plc.netx && typeof PLC_DIAG === 'function') {
+          let dg = document.getElementById('plc-diag');
+          if (!dg) { dg = document.createElement('div'); dg.id = 'plc-diag'; dg.className = 'plc-diag'; s.after(dg); }
+          dg.innerHTML = PLC_DIAG(plc, B);
+        }
         const io = document.getElementById('plc-io');
         if (io) {
           const cells = [];

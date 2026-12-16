@@ -653,7 +653,9 @@ const App = {
     this.doWork(`Replaced ${c.label || c.legend} ${T.part}`, () => {
       const needed = hasFault(c);
       this.stats.parts.push({ name: `${c.label || c.legend} ${T.part}`, cost: T.cost, needed });
-      c.f = {};
+      const keep = {};
+      for (const k in c.f) if (c.f[k] && typeof ROOT !== 'undefined' && ROOT[k] && ROOT[k].keep) keep[k] = true;
+      c.f = keep;
       if (c.type === 'overload') { c.tripped = false; c.heat = 0; }
       this.say(`You installed a new ${T.part} for ${c.label || c.legend}. ($${T.cost})`);
     });

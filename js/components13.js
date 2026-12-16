@@ -6,13 +6,13 @@ const PLC_BRAND = {
     name: 'Allen-Bradley CompactLogix-style',
     term: { '24V': '+24V', '0V': 'COM', M: 'DC COM', 'L+': 'VDC', 'AI0+': 'IN0+', 'AI0-': 'IN0−', 'AI1+': 'IN1+', 'AI1-': 'IN1−', 'RTD+': 'RTD A', 'RTD-': 'RTD B', 'TC+': 'TC+', 'TC-': 'TC−' },
     inp: (i) => `IN${i}`, out: (i) => `OUT${i}`,
-    addr: (t) => t.replace(/\bI0\.(\d)/g, 'Local:1:I.Data.$1').replace(/\bQ0\.(\d)/g, 'Local:2:O.Data.$1').replace(/\bAI(\d)\b/g, 'Local:3:I.Ch$1Data'),
+    addr: (t) => t.replace(/\bAI4\b/g, 'RIO1:3:I.Ch0Data').replace(/\bI1\.(\d)/g, 'RIO1:1:I.Pt0$1.Data').replace(/\bQ1\.(\d)/g, 'RIO1:2:O.Pt0$1.Data').replace(/\bI0\.(\d)/g, 'Local:1:I.Data.$1').replace(/\bQ0\.(\d)/g, 'Local:2:O.Data.$1').replace(/\bAI(\d)\b/g, 'Local:3:I.Ch$1Data'),
   },
   s7: {
     name: 'Siemens S7-1200-style',
     term: { '24V': 'L+', '0V': 'M', M: '1M', 'L+': '3L+', 'AI0+': '0+', 'AI0-': '0−', 'AI1+': '1+', 'AI1-': '1−', 'RTD+': 'M0+', 'RTD-': 'M0−', 'TC+': 'TC+', 'TC-': 'TC−' },
     inp: (i) => `DI.${i}`, out: (i) => `DQ.${i}`,
-    addr: (t) => t.replace(/\bI0\.(\d)/g, '%I0.$1').replace(/\bQ0\.(\d)/g, '%Q0.$1').replace(/\bAI(\d)\b/g, (m, d) => `%IW${96 + 2 * d}`),
+    addr: (t) => t.replace(/\bAI4\b/g, '%IW256').replace(/\bI1\.(\d)/g, '%I2.$1').replace(/\bQ1\.(\d)/g, '%Q2.$1').replace(/\bI0\.(\d)/g, '%I0.$1').replace(/\bQ0\.(\d)/g, '%Q0.$1').replace(/\bAI(\d)\b/g, (m, d) => `%IW${96 + 2 * d}`),
   },
 };
 (function () {

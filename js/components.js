@@ -15,7 +15,7 @@
  */
 const VPH = 277;
 const TYPES = {};
-function hasFault(c) { return Object.keys(c.f).some(k => c.f[k]); }
+function hasFault(c) { return Object.keys(c.f).some(k => c.f[k] && !(typeof ROOT !== 'undefined' && ROOT[k] && ROOT[k].keep)); }
 const P = (c, t) => c.id + '.' + t;
 
 /* ---------------- Main disconnect + utility feed ---------------- */
