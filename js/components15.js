@@ -116,13 +116,13 @@ TYPES.nsw = {
   render(c, g) {
     el('rect', { x: 0, y: 0, width: 170, height: 90, rx: 4, fill: '#263238', stroke: '#111' }, g);
     c._p = [];
-    ['PLC', 'RIO', 'DRV', 'PC', '5'].forEach((n, i) => { const x = 18 + i * 32; el('rect', { x: x - 11, y: 8, width: 22, height: 18, rx: 2, fill: '#111', stroke: '#90a4ae' }, g); txt(g, x, 38, n, 'clbl tiny'); c._p.push(led(g, x, 48)); });
+    (c.ports ? c.ports.map(x => x[0]) : ['PLC', 'RIO', 'DRV', 'PC', '5']).forEach((n, i) => { const x = 18 + i * 32; el('rect', { x: x - 11, y: 8, width: 22, height: 18, rx: 2, fill: '#111', stroke: '#90a4ae' }, g); txt(g, x, 38, n, 'clbl tiny'); c._p.push(led(g, x, 48)); });
     txt(g, 85, 70, c.label + ' (unmanaged, 24 V)', 'clbl tiny'); c._pw = led(g, 155, 80);
   },
   refresh(c) {
     const s = App.sim, up = c.pw && !c.f.dead;
     setLed(c._pw, up);
-    const devs = [s && s.c.PLC, s && s.c.RIO, s && s.c.DRV, null, null];
+    const devs = (c.ports ? c.ports.map(x => x[1]) : ['PLC', 'RIO', 'DRV', null, null]).map(id => id && s && s.c[id]);
     c._p.forEach((l, i) => { const d = devs[i]; const on = up && d && (d.powered || d.pw) && !d.pull && !(d.dropping > 0); setLed(l, on || (i === 3 && up && c.f.dupCam), Math.random() < 0.5 ? '#00e676' : '#1b5e20'); });
   },
   inspect: (c) => c.pw && !c.f.dead ? `${c.label}: 5-port unmanaged Ethernet switch on the DIN rail. Port 1 PLC, 2 remote I/O, 3 drive, 4 laptop/service port${c.f.dupCam ? ' — there\'s a NEW cable in port 4 going out of the panel to the new vision camera the integrator installed last week. Its label says "IP 192.168.' + (c.brand === 's7' ? '0' : '1') + '.20"' : ''}.` : `${c.label}: all LEDs dark.${c.f.dead && c.pw ? ' 24 V is present at its terminals but nothing lights — the switch has failed.' : ''}`,
@@ -411,7 +411,7 @@ function PLC_DIAG(plc, B) {
   if (plc.f.forced) faults.push(ab ? 'I/O forces are INSTALLED and ENABLED: ' + Object.entries(plc.forces).map(([k, v]) => `${k} = ${v ? 1 : 0}`).join(', ') : 'Force active: ' + Object.entries(plc.forces).map(([k, v]) => `${k} = ${v ? 'TRUE' : 'FALSE'}`).join(', '));
   return `<div class="pd-h">${ab ? '📋 Controller status & I/O configuration (Logix-style)' : '📋 Online & diagnostics — diagnostic buffer (TIA-style)'}</div>` +
     (faults.filter(Boolean).length ? `<ul class="pd-f">${faults.filter(Boolean).map(f => `<li>${f}</li>`).join('')}</ul>` : `<div class="small">${ab ? 'No major/minor faults.' : 'No current entries in the diagnostic buffer.'}</div>`) +
-    `<table class="pd-t"><tr><th>${N.proto} device</th><th>${ab ? 'IP address' : 'device name / IP'}</th><th>status</th><th>errors</th></tr>` +
-    row(rio, N.rio, ab ? N.rioIP : `${rio && rio.pnName} · ${N.rioIP}`) + row(drv, N.drv, ab ? N.drvIP : `${drv && drv.pnName} · ${N.drvIP}`) + '</table>' +
+    (!rio && !drv ? '' : `<table class="pd-t"><tr><th>${N.proto} device</th><th>${ab ? 'IP address' : 'device name / IP'}</th><th>status</th><th>errors</th></tr>` +
+    row(rio, N.rio, ab ? N.rioIP : `${rio && rio.pnName} · ${N.rioIP}`) + row(drv, N.drv, ab ? N.drvIP : `${drv && drv.pnName} · ${N.drvIP}`) + '</table>') +
     (sw && sw.f.dupCam ? `<div class="small">Laptop note: arp -a shows two different MAC addresses answering for ${N.rioIP} over the last minute.</div>` : '');
 }

@@ -155,5 +155,68 @@
     });
     return k.segs;
   }
-  Object.assign(SchematicsExtra, { T: netMachine('ab'), U: netMachine('s7'), V, W });
+
+  /* ---------- X: tray denester with IO-Link ---------- */
+  function X(svg, kit, titleBlock) {
+    const k = sheet(svg, kit, titleBlock, 1440, 1640, 'TRAY DENESTER — IO-LINK & VALVE ISLAND', 'N-601');
+    power(k, [90, 140, 190], '0.75 HP outfeed conveyor', 1.6);
+    plcSheet(k, {
+      brand: 'ab', plcTitle: 'PLC-DN1 CompactLogix', plcSub: 'Local I/O · Ethernet port → SW1',
+      inputs: [
+        { t: 'I0', w: '120', s: 'pbno', lab: 'START', a: 'START.3', b: 'START.4', sub: '3-4' },
+        { t: 'I1', w: '121', s: 'pbnc', lab: 'STOP', a: 'STOP.1', b: 'STOP.2', sub: '1-2' },
+        { t: 'I2', w: '122', s: 'pbno', lab: 'RESET', a: 'RESET.3', b: 'RESET.4' },
+        { t: 'I3', w: '111', s: 'no', lab: 'E-STOP OK', a: 'PLC.L+', b: 'PLC.I3', sub: 'jumper from [111]' },
+        { t: 'I7', w: '127', s: 'no', lab: 'M1', a: 'M.13', b: 'M.14', sub: '13-14 feedback (in panel)' },
+      ],
+      outputs: [
+        { t: 'Q0', w: '160', items: [{ s: 'nc', lab: 'OL1', a: 'OL.95', b: 'OL.96', sub: '95-96', w: '165' }], load: { s: 'coil', lab: 'M1', a: 'M.A1', ret: 'M.A2', sub: 'outfeed conveyor' } },
+        { t: 'Q2', w: '162', load: { s: 'lamp', letter: 'G', lab: 'RUNNING', a: 'PLG.X1', ret: 'PLG.X2' } },
+        { t: 'Q3', w: '163', load: { s: 'lamp', letter: 'A', lab: 'FAULT', a: 'PLR.X1', ret: 'PLR.X2' } },
+      ],
+      ai: [],
+      title2: 'SEQUENCE (Logix ladder) — the cell I/O is on the IO-Link master (section below)',
+      notes: [
+        '• Cell_Run needs E-stop OK, IOL1 connected, VI1 data valid, magazine not empty (DS1 ≤ 520 mm).',
+        '• Cycle 4.5 s: Y1 cyl A down 0-1.6 s · Y2 vacuum 0.6-3.6 s · Y3 cyl B out 2.0-3.9 s.',
+        '• Watchdogs: B1 within 1.2 s of Y1, B2 within 1.2 s of Y3, vacuum ≤ −40 kPa while carrying,',
+        '  air ≥ 60 psi (PS1), PS1/DS1/VS1 process data valid.',
+        '• UA (valve power) comes from [111] AFTER the E-stop; US (master + sensors) from [101].',
+        '• IP: PLC 192.168.1.1 · IOL1 192.168.1.30 (static) · laptop .100',
+      ],
+    });
+    const Y = 1080;
+    k.T(40, Y, 'NETWORK (EtherNet/IP) & IO-LINK MASTER IOL1', 'stb2', 'start');
+    k.box(60, Y + 30, 150, 50, ''); k.T(135, Y + 52, 'PLC-DN1', 'stb2'); k.T(135, Y + 68, '192.168.1.1', 'sts');
+    k.box(300, Y + 30, 140, 50, ''); k.T(370, Y + 52, 'SW1 switch', 'stb2'); k.T(370, Y + 68, '24 VDC from [101]', 'sts');
+    k.L([[210, Y + 55], [300, Y + 55]]); k.L([[440, Y + 55], [540, Y + 55]]);
+    const MX = 540, MY = Y + 20, MH = 380;
+    k.box(MX, MY, 260, MH, ''); k.T(MX + 130, MY + 20, 'IOL1 IO-Link master', 'stb2'); k.T(MX + 130, MY + 36, '8 ports · IP 192.168.1.30 · Data Storage ON', 'sts');
+    k.L([[60, MY + 70], [MX, MY + 70]], 'IOL.US+'); k.wn(260, MY + 70, '101'); k.T(MX + 6, MY + 66, 'US+ (master + sensors)', 'sts', 'start');
+    k.L([[60, MY + 100], [MX, MY + 100]], 'IOL.UA+'); k.wn(260, MY + 100, '111'); k.T(MX + 6, MY + 96, 'UA+ (actuators, after E-stop)', 'sts', 'start');
+    k.L([[60, MY + 130], [MX, MY + 130]], 'IOL.US-'); k.wn(260, MY + 130, '0V'); k.T(MX + 6, MY + 126, 'US− / UA−', 'sts', 'start');
+    const ports = [
+      ['X1', 'PS1', 'IO-Link', 'PS1 air pressure 0-10 bar (psi)', 'PS1.1', 'PS1_Air_psi'],
+      ['X2', 'DS1', 'IO-Link', 'DS1 laser distance LD-600 (FAR)', 'DS1.1', 'DS1_Stack_mm'],
+      ['X3', 'VS1', 'IO-Link', 'VS1 vacuum −100…0 kPa', 'VS1.1', 'VS1_Vacuum_kPa'],
+      ['X4', 'VI', 'IO-Link class B', 'VI1 valve island — 5-pin cordset', 'VI.1', 'Y1 stn1 cyl A · Y2 stn2 vac · Y3 stn3 cyl B'],
+      ['X5', 'B1', 'DI (SIO)', 'B1 reed — cyl A extended', 'B1.BN', 'pin 4 → B1_AExt'],
+      ['X6', 'B2', 'DI (SIO)', 'B2 reed — cyl B extended', 'B2.BN', 'pin 4 → B2_BExt'],
+      ['X7', 'TL', 'IO-Link', 'TL1 smart stack light G/A/R', 'TL.1', 'TL_G / TL_A / TL_R'],
+      ['X8', '', 'unused', '(spare)', null, ''],
+    ];
+    ports.forEach(([p, dev, mode, lab, t, data], i) => {
+      const y = MY + 160 + i * 27;
+      k.T(MX + 250, y + 4, `${p} · ${mode}`, 'sts', 'end');
+      if (!t) return;
+      k.L([[MX + 260, y], [1010, y]], t); k.T(880, y - 4, `${p}/1·4·3${p === 'X4' ? '·2·5' : ''}`, 'sts');
+      k.box(1010, y - 11, 360, 22, ''); k.T(1016, y + 4, `${lab} → ${data}`, 'sts', 'start');
+    });
+    k.T(40, MY + MH + 30, '• M12 A-coded pins: 1 = L+ (BN), 3 = L− (BU), 4 = C/Q (BK, IO-Link or switching signal), 2 = UA+ / 5 = UA− on the class B port only.', 'sts', 'start');
+    k.T(40, MY + MH + 48, '• Each port has its own short-circuit protection: a shorted cordset switches only that port off (red LED) and retries.', 'sts', 'start');
+    k.T(40, MY + MH + 66, '• Port validation = "identical device" (vendor/device ID). A replacement must be the same model. Data Storage restores its parameters.', 'sts', 'start');
+    k.T(40, MY + MH + 84, '• Valve island VI1: station 1 → cyl A ports 2/4, station 2 → vacuum generator, station 3 → cyl B. Tubing per pneumatic print P-601.', 'sts', 'start');
+    return k.segs;
+  }
+  Object.assign(SchematicsExtra, { T: netMachine('ab'), U: netMachine('s7'), V, W, X });
 })();

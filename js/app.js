@@ -181,7 +181,7 @@ const App = {
         el('circle', { cx: ax, cy: ay, r: 6.5, class: 'screw' }, tg);
         el('line', { x1: ax - 4, y1: ay, x2: ax + 4, y2: ay, stroke: '#555', 'stroke-width': 1.5 }, tg);
         const hit = el('circle', { cx: ax, cy: ay, r: 11, class: 'hit', 'data-term': id }, tg);
-        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : -14), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : (T.tlabel ? T.tlabel(c, n) : n) }, tg);
+        el('text', { x: ax + (dir === 'up' || dir === 'down' ? 0 : -14), y: ay + (dir === 'up' ? 18 : dir === 'down' ? -11 : 4), class: 'tname', 'text-anchor': 'middle', text: c.type === 'tb' ? '' : T.tshort ? T.tshort(c, n) : (T.tlabel ? T.tlabel(c, n) : n) }, tg);
         hit.addEventListener('click', (e) => { e.stopPropagation(); if (this.dragMoved) return; this.onTerm(id, e); });
         hit.addEventListener('pointerenter', (e) => this.tip(e, this.termLabel(id)));
         hit.addEventListener('pointermove', (e) => this.tip(e, this.termLabel(id)));
