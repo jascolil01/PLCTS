@@ -42,54 +42,95 @@ Object.assign(App, {
   renderTrack() {
     const box = $('#track'); if (!box) return;
     const cur = Track.get();
-    box.innerHTML = `<span class="trk-l">Training track</span><div class="trk-seg" role="tablist">${Object.entries(TRACKS).map(([k, t]) => `<button role="tab" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}" data-track="${k}"><span>${t.icon}</span> ${t.name} <i>${SCENARIOS.filter(s => Track.ofLevel(s.level) === k).length}</i></button>`).join('')}</div><span class="trk-b small">${TRACKS[cur].blurb}</span>`;
+    box.innerHTML = `<div class="trk-seg" role="group" aria-label="Training track">${Object.entries(TRACKS).map(([k, t]) => `<button aria-pressed="${k === cur}" class="${k === cur ? 'on' : ''}" data-track="${k}" title="${t.blurb}">${t.short} <i>${SCENARIOS.filter(s => Track.ofLevel(s.level) === k).length}</i></button>`).join('')}</div>`;
     box.querySelectorAll('[data-track]').forEach(b => b.onclick = () => { if (b.dataset.track !== Track.get()) { Track.set(b.dataset.track); this.renderMenu(); } });
   },
   renderMenu() {
     const best = store.get('best', {});
     const jobs = store.get('jobs', []);
-    const POOL = Track.scenarios();
+    const POOL = Track.scenarios(), TL = Track.levels();
     this.renderTrack();
-    // quick play
+    const nw = $('#nav-wl'); if (nw) nw.onclick = () => window.WireLab && WireLab.open();
+    const nl = $('#nav-learn'); if (nl) nl.onclick = () => this.openLearn && this.openLearn();
+    $('#hero-count').textContent = `Energized · ${POOL.length} ${Track.info().short} scenarios · ${TL.length} level${TL.length > 1 ? 's' : ''}`;
+    // hero: continue where you left off + daily challenge work order
     const dsc = this.dailyScenario();
     const dLevel = LEVELS.find(l => l.id === dsc.level);
     const dBest = (store.get('daily', {}))[this.dailyKey()];
+    const tj = Track.jobs(jobs).filter(j => SCENARIOS.find(s => s.id === j.id));
+    const lastLv = tj.length ? SCENARIOS.find(s => s.id === tj[tj.length - 1].id).level : null;
+    const nextIn = (lv) => SCENARIOS.filter(s => s.level === lv && !best[s.id]).sort((a, b) => diffOf(a) - diffOf(b))[0];
+    const cont = lastLv && nextIn(lastLv);
+    const contL = cont && LEVELS.find(l => l.id === cont.level);
+    $('#hero-cta').innerHTML = cont
+      ? `<button class="btn primary hero-btn" id="qp-cont">Continue · ${contL.name}${ICON('arrow', 18)}</button>`
+      : `<button class="btn primary hero-btn" id="qp-cont">${tj.length ? 'Pick a level below' : 'Start the guided tutorial'}${ICON('arrow', 18)}</button>`;
+    $('#hero-cta').insertAdjacentHTML('beforeend', `<button class="btn hero-btn" id="qp-rnd">${ICON('dice', 18)}Random fault</button>`);
+    $('#qp-cont').onclick = () => cont ? this.start(cont.id, false) : tj.length ? $('#levels-h').scrollIntoView({ behavior: 'smooth' }) : this.start(null, false, { tutorial: true });
+    $('#qp-rnd').onclick = () => { const s = POOL[Math.floor(Math.random() * POOL.length)]; this.start(s.id, true); };
+    const wo = String(dsc.wo || '').replace(/<[^>]+>/g, '');
+    $('#hero-wo').innerHTML = `<div class="wo-top"><span class="mono">DAILY CHALLENGE · ${new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()}</span><span class="tag-down">LINE DOWN</span></div>
+      <p class="wo-q">${wo.length > 230 ? wo.slice(0, 228).replace(/\s+\S*$/, '') + '…' : wo}</p>
+      <div class="wo-tags"><span><i class="lvl-dot" style="background:${dLevel.color}"></i>${dLevel.name}</span><span>${DIFF_NAMES[diffOf(dsc)]}</span>${dBest ? `<span>Your best today: ${dBest}</span>` : '<span>Same call for everyone today</span>'}</div>
+      <button class="btn primary" id="qp-day">Take the call${ICON('arrow', 18)}</button>`;
+    $('#qp-day').onclick = () => this.start(dsc.id, true, { daily: true });
+    // quick play
     const due = Review.due(), queued = Review.list();
     $('#quick').innerHTML = `
-      <button class="qp tut" id="qp-tut"><span class="qi">🎓</span><b>Start here</b><span>Guided tutorial — learn the tools on a real fault</span></button>
-      <button class="qp rnd" id="qp-rnd"><span class="qi">🎲</span><b>Random fault</b><span>Any of ${POOL.length} ${Track.info().short} faults, any level — no spoilers</span></button>
-      <button class="qp rev ${due.length ? 'hot' : ''}" id="qp-rev"><span class="qi">🔁</span><b>Review queue${due.length ? ` <em class="rv-n">${due.length}</em>` : ''}</b><span>${due.length ? `${due.length} missed job${due.length > 1 ? 's' : ''} due for another try` : queued.length ? `Nothing due today · next one ${Review.when(queued[0].due)} (${queued.length} in the queue)` : 'Jobs you miss or need hints on come back here a day later, then 3 and 7 days, until you nail them'}</span></button>
-      <button class="qp day" id="qp-day"><span class="qi">📅</span><b>Daily challenge</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · <i style="color:${dLevel.color}">${dLevel.name}</i>${dBest ? ` · your best today: ${dBest}` : ''}</span></button>`;
+      <button class="qp tut" id="qp-tut">${ICON('cap', 22, 'qi')}<b>Start here</b><span>Guided tutorial: learn the tools on a real fault</span></button>
+      <button class="qp rev ${due.length ? 'hot' : ''}" id="qp-rev">${ICON('repeat', 22, 'qi')}<b>Review queue${due.length ? ` <em class="rv-n">${due.length}</em>` : ''}</b><span>${due.length ? `${due.length} missed job${due.length > 1 ? 's' : ''} due for another try` : queued.length ? `Nothing due today · next one ${Review.when(queued[0].due)} (${queued.length} in the queue)` : 'Jobs you miss come back a day later, then 3 and 7 days'}</span></button>`;
     $('#qp-tut').onclick = () => this.start(null, false, { tutorial: true });
-    $('#qp-rnd').onclick = () => { const s = POOL[Math.floor(Math.random() * POOL.length)]; this.start(s.id, true); };
     $('#qp-rev').onclick = () => this.openReview();
-    $('#qp-day').onclick = () => this.start(dsc.id, true, { daily: true });
     this.renderCotd(dayNumber());
     this.renderProgress(jobs, best);
-    // level cards
+    this.renderLevels(best, lastLv);
+  },
+  /* levels grouped into modules; one level open at a time below the modules */
+  renderLevels(best, lastLv) {
+    const TL = Track.levels();
+    $('#levels-sub').textContent = Track.info().blurb;
+    const MODS = [
+      ['Foundations', ['beginner', 'intermediate', 'advanced', 'expert']],
+      ['Motors & power', ['starters', 'vfd', 'specialty', 'standby']],
+      ['Controls & networks', ['safety', 'network', 'ctrl', 'iol']],
+      ['Plant systems', ['air', 'thermal', 'food', 'pack', 'wash']],
+      ['Mastery', ['tough', 'root']],
+    ];
+    const used = new Set();
+    const mods = MODS.map(([n, ids]) => [n, ids.map(id => TL.find(l => l.id === id)).filter(Boolean)]).filter(m => m[1].length);
+    mods.forEach(m => m[1].forEach(l => used.add(l.id)));
+    const rest = TL.filter(l => !used.has(l.id));
+    if (rest.length) mods.push([Track.get() === 'industrial' ? 'More' : Track.info().name, rest]);
+    const saved = store.get('openLevel', null);
+    let open = TL.find(l => l.id === this.openLv) || TL.find(l => l.id === saved) || TL.find(l => l.id === lastLv) || TL[0];
+    this.openLv = open.id;
+    const cnt = (L) => { const all = SCENARIOS.filter(s => s.level === L.id); return [all.filter(s => best[s.id]).length, all.length]; };
     const wrap = $('#levels');
-    wrap.innerHTML = '';
+    wrap.innerHTML = `<div class="mods ${mods.length === 1 ? 'one' : ''}">${mods.map(([n, ls], i) => `<section class="mod"><div class="mod-h"><span class="mono">MODULE ${String(i + 1).padStart(2, '0')}</span><h3>${n}</h3></div>
+      ${ls.map(L => { const [d, t] = cnt(L); return `<button class="lv-row ${L.id === open.id ? 'on' : ''}" data-lv="${L.id}" aria-expanded="${L.id === open.id}" aria-controls="lv-detail" style="--lc:${L.color}"><span class="lv-row-t"><span><i class="lvl-dot"></i>${L.name}</span><span class="mono">${d}/${t}</span></span><span class="lv-bar"><i style="width:${(100 * d / t).toFixed(0)}%"></i></span></button>`; }).join('')}</section>`).join('')}</div>
+      <section id="lv-detail" class="lv-detail" aria-live="polite"></section>`;
+    wrap.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { this.openLv = b.dataset.lv; store.set('openLevel', this.openLv); this.renderLevels(store.get('best', {})); const d = $('#lv-detail'); if (d && d.getBoundingClientRect().top > innerHeight * 0.6) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    this.renderLevelDetail(open, best);
+  },
+  renderLevelDetail(L, best) {
+    const box = $('#lv-detail');
     this.lvFilter = this.lvFilter || {};
-    for (const L of Track.levels()) {
-      const all = SCENARIOS.filter(s => s.level === L.id);
-      const solved = all.filter(s => best[s.id]).length;
-      const f = this.lvFilter[L.id] || 0;
-      const scs = all.filter(s => !f || diffOf(s) === f).sort((a, b) => diffOf(a) - diffOf(b));
-      const dn = (d) => all.filter(s => diffOf(s) === d), ds = (d) => dn(d).filter(s => best[s.id]).length;
-      const card = document.createElement('div');
-      card.className = 'level';
-      card.style.setProperty('--lc', L.color);
-      card.innerHTML = `<div class="lv-h"><h3>${L.name}</h3><span class="lv-m">${solved}/${all.length} solved</span></div>
-        <div class="lv-bar"><i style="width:${(100 * solved / all.length).toFixed(0)}%"></i></div>
-        <p>${L.blurb}</p>
-        <div class="df-filter" role="group" aria-label="Difficulty">${[0, 1, 2, 3].map(d => `<button class="${f === d ? 'on' : ''} ${d ? 'df' + d : ''}" data-df="${d}">${d ? `${DIFF_NAMES[d]} <i>${ds(d)}/${dn(d).length}</i>` : 'All'}</button>`).join('')}</div>
-        <button class="btn primary rnd">🎲 Random ${f ? DIFF_NAMES[f].toLowerCase() + ' ' : ''}${/[A-Z]{2}/.test(L.name) ? L.name : L.name.toLowerCase()} fault</button>
-        <ul>${scs.map(s => `<li><button class="sc" data-id="${s.id}"><span class="df-dot df${diffOf(s)}" title="${DIFF_NAMES[diffOf(s)]}"></span><span class="sc-t">${s.title}</span>${best[s.id] ? `<span class="best">${'★'.repeat(best[s.id].stars)} ${best[s.id].score}</span>` : '<span class="best new">new</span>'}</button></li>`).join('')}</ul>`;
-      card.querySelector('.rnd').onclick = () => { const s = scs[Math.floor(Math.random() * scs.length)]; this.start(s.id, true); };
-      card.querySelectorAll('.sc').forEach(b => b.onclick = () => this.start(b.dataset.id, false));
-      card.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { this.lvFilter[L.id] = +b.dataset.df; const y = window.scrollY; this.renderMenu(); window.scrollTo(0, y); });
-      wrap.appendChild(card);
-    }
+    const all = SCENARIOS.filter(s => s.level === L.id);
+    const solved = all.filter(s => best[s.id]).length;
+    const f = this.lvFilter[L.id] || 0;
+    const scs = all.filter(s => !f || diffOf(s) === f).sort((a, b) => diffOf(a) - diffOf(b));
+    const dn = (d) => all.filter(s => diffOf(s) === d), ds = (d) => dn(d).filter(s => best[s.id]).length;
+    box.className = 'lv-detail level';
+    box.style.setProperty('--lc', L.color);
+    box.innerHTML = `<div class="lv-h"><h3><i class="lvl-dot"></i>${L.name}</h3><span class="lv-m mono">${solved}/${all.length} solved</span></div>
+      <div class="lv-bar"><i style="width:${(100 * solved / all.length).toFixed(0)}%"></i></div>
+      <p>${L.blurb}</p>
+      <div class="lv-tools"><div class="df-filter" role="group" aria-label="Difficulty">${[0, 1, 2, 3].map(d => `<button aria-pressed="${f === d}" class="${f === d ? 'on' : ''} ${d ? 'df' + d : ''}" data-df="${d}">${d ? `${DIFF_NAMES[d]} <i>${ds(d)}/${dn(d).length}</i>` : 'All'}</button>`).join('')}</div>
+      <button class="btn primary rnd">${ICON('dice', 18)}Random ${f ? DIFF_NAMES[f].toLowerCase() + ' ' : ''}${/[A-Z]{2}/.test(L.name) ? L.name : L.name.toLowerCase()} fault</button></div>
+      <ul class="sc-grid">${scs.map(s => `<li><button class="sc" data-id="${s.id}"><span class="df-dot df${diffOf(s)}" title="${DIFF_NAMES[diffOf(s)]}"></span><span class="sc-t">${s.title}</span>${best[s.id] ? `<span class="best">${'★'.repeat(best[s.id].stars)} ${best[s.id].score}</span>` : '<span class="best new">new</span>'}</button></li>`).join('')}</ul>`;
+    box.querySelector('.rnd').onclick = () => { const s = scs[Math.floor(Math.random() * scs.length)]; this.start(s.id, true); };
+    box.querySelectorAll('.sc').forEach(b => b.onclick = () => this.start(b.dataset.id, false));
+    box.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { this.lvFilter[L.id] = +b.dataset.df; this.renderLevelDetail(L, store.get('best', {})); });
   },
   renderCotd(idx) {
     const CARDS = Track.components();
@@ -99,12 +140,12 @@ Object.assign(App, {
     const today = this.cotdIdx === ((dayNumber() % n) + n) % n;
     const url = c.video || `https://www.youtube.com/results?search_query=${encodeURIComponent(c.yt)}`;
     const box = $('#cotd');
-    box.innerHTML = `<div class="cotd-h"><span>${today ? '🔩 Component of the day' : '🔩 Component library'}</span>
-        <span class="cotd-nav"><button class="btn tiny" id="cotd-prev" title="Previous">◀</button><span class="small">${this.cotdIdx + 1}/${n}</span><button class="btn tiny" id="cotd-next" title="Next">▶</button></span></div>
+    box.innerHTML = `<div class="cotd-h"><span>${today ? 'Component of the day' : 'Component library'}</span>
+        <span class="cotd-nav"><button class="btn tiny" id="cotd-prev" title="Previous" aria-label="Previous component">◀</button><span class="small">${this.cotdIdx + 1}/${n}</span><button class="btn tiny" id="cotd-next" title="Next" aria-label="Next component">▶</button></span></div>
       <div class="cotd-body"><svg class="cotd-ic" viewBox="0 0 120 120"></svg>
         <div><h3>${c.name}</h3><p>${c.what}</p></div></div>
       <dl class="cotd-dl"><dt>How it works</dt><dd>${c.how}</dd><dt>Common failures</dt><dd>${c.fails}</dd><dt>How to test it</dt><dd>${c.test}</dd></dl>
-      <div class="cotd-btns"><a class="btn yt" href="${url}" target="_blank" rel="noopener">▶ Watch on YouTube</a>
+      <div class="cotd-btns"><a class="btn yt" href="${url}" target="_blank" rel="noopener">${ICON('play', 14)}Watch on YouTube</a>
         ${c.try && Track.scenarios().find(s => s.id === c.try) ? `<button class="btn primary" id="cotd-try">Try a fault with this part</button>` : ''}</div>`;
     const ic = box.querySelector('.cotd-ic');
     (ICONS[c.icon] || ICONS.contactor)(ic);
@@ -131,7 +172,7 @@ Object.assign(App, {
     const weak = Object.entries(byTopic).map(([t, v]) => ({ t, avg: v.sum / v.n, v })).filter(x => x.avg < 800 || x.v.fails).sort((a, b) => a.avg - b.avg).slice(0, 3);
     const safetyJobs = jobs.slice(-10);
     const safetyRate = safetyJobs.length ? safetyJobs.filter(j => j.safety).length / safetyJobs.length : 0;
-    $('#progress').innerHTML = `<div class="cotd-h"><span>📈 Your progress · ${Track.info().short}</span>${jobs.length ? '<button class="btn tiny" id="pg-reset">Reset</button>' : ''}</div>
+    $('#progress').innerHTML = `<div class="cotd-h"><span>Your progress · ${Track.info().short}</span>${jobs.length ? '<button class="btn tiny" id="pg-reset">Reset</button>' : ''}</div>
       ${jobs.length ? `<div class="pg-stats"><div><b>${solved}</b><span>scenarios solved<br>of ${POOL.length}</span></div><div><b>${fixed.length}</b><span>jobs completed<br>(${jobs.length} attempted)</span></div><div><b>${avg}</b><span>average score<br>on fixed jobs</span></div></div>
       <div class="pg-levels">${TL.map(L => { const s = SCENARIOS.filter(x => x.level === L.id); const n = s.filter(x => best[x.id]).length; return `<div><span>${L.name}</span><div class="lv-bar"><i style="width:${100 * n / s.length}%;background:${L.color}"></i></div><span class="small">${n}/${s.length}</span></div>`; }).join('')}</div>
       <h4>Weak spots</h4>${weak.length || safetyRate > 0.3 ? `<ul class="weak">${weak.map(w => `<li><b>${w.t}</b> — avg ${Math.round(w.avg)}${w.v.fails ? `, ${w.v.fails} unfixed` : ''} <button class="btn tiny" data-topic="${w.t}">Practice</button></li>`).join('')}${safetyRate > 0.3 ? `<li><b>Safety habits</b> — ${Math.round(safetyRate * 100)}% of recent jobs had a safety issue. Lock out and verify before touching anything.</li>` : ''}</ul>` : '<p class="small">No weak spots yet — keep it up.</p>'}`
@@ -178,7 +219,7 @@ Object.assign(App, {
     if (!this.tutorial) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement('div'); box.id = 'coach'; $('#tab-scene').appendChild(box); }
     const st = this.coach.steps[this.coach.i];
-    box.innerHTML = `<div class="coach-h">🎓 Tutorial · step ${this.coach.i + 1} of ${this.coach.steps.length}<button class="btn tiny" id="coach-x">Exit tutorial</button></div><div class="coach-t">${st.text}</div>`;
+    box.innerHTML = `<div class="coach-h">Tutorial · step ${this.coach.i + 1} of ${this.coach.steps.length}<button class="btn tiny" id="coach-x">Exit tutorial</button></div><div class="coach-t">${st.text}</div>`;
     $('#coach-x').onclick = () => { this.tutorial = false; box.remove(); document.querySelectorAll('.coach-hl').forEach(e => e.classList.remove('coach-hl')); this.drawProbes(); };
     document.querySelectorAll('.coach-hl').forEach(e => e.classList.remove('coach-hl'));
     if (st.sel) document.querySelectorAll(st.sel).forEach(e => e.classList.add('coach-hl'));

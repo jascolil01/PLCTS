@@ -23,8 +23,9 @@ const App = {
     $('#rot-clear').onclick = () => { this.rot = []; this.drawProbes(); };
     Sound.setMuted(store.get('muted', false));
     const mb = $('#btn-mute');
-    mb.textContent = Sound.muted ? '🔇' : '🔊';
-    mb.onclick = () => { Sound.setMuted(!Sound.muted); store.set('muted', Sound.muted); mb.textContent = Sound.muted ? '🔇' : '🔊'; };
+    const paintMute = () => { mb.innerHTML = ICON(Sound.muted ? 'mute' : 'sound', 18); mb.setAttribute('aria-pressed', String(Sound.muted)); };
+    paintMute();
+    mb.onclick = () => { Sound.setMuted(!Sound.muted); store.set('muted', Sound.muted); paintMute(); };
     $('#live-toggle').onchange = (e) => this.toggleLive(e.target.checked);
     $('#zoom-in').onclick = () => this.zoom(0.8);
     $('#zoom-out').onclick = () => this.zoom(1.25);
@@ -95,10 +96,10 @@ const App = {
     $('#menu-screen').hidden = true;
     $('#game').hidden = false;
     const lbl = opts.label || (opts.tutorial ? 'Tutorial' : opts.daily ? 'Daily challenge' : this.level.name);
-    $('#sc-title').innerHTML = `<span class="badge" style="background:${opts.color || (opts.tutorial ? '#00acc1' : this.level.color)}">${lbl}</span> ${random ? 'Work order #' + (4000 + hashStr(sc.id + dayKey()) % 999) : sc.title} <span class="mach">— ${this.def.name}</span>`;
+    $('#sc-title').innerHTML = `<span class="badge"><i class="lvl-dot" style="background:${opts.color || (opts.tutorial ? '#00acc1' : this.level.color)}"></i>${lbl}</span> ${random ? 'Work order #' + (4000 + hashStr(sc.id + dayKey()) % 999) : sc.title} <span class="mach">— ${this.def.name}</span>`;
     $('#wo-text').textContent = sc.wo;
     $('#hints').innerHTML = '';
-    $('#btn-hint').textContent = `💡 Hint (−${this.level.hintCost} pts) · ${sc.hints.length} left`;
+    $('#btn-hint').innerHTML = `${ICON('bulb', 16)}Hint (−${this.level.hintCost} pts) · ${sc.hints.length} left`;
     $('#btn-hint').disabled = false;
     $('#log').innerHTML = '';
     $('#note').innerHTML = 'Click any component to <b>inspect</b>, operate or replace it. Use the <b>multimeter</b> to measure between any two terminals.';
@@ -670,7 +671,7 @@ const App = {
     d.innerHTML = `<b>Hint ${i + 1}:</b> ${this.sc.hints[i]}`;
     $('#hints').appendChild(d);
     const left = this.sc.hints.length - this.hintsShown.length;
-    $('#btn-hint').textContent = left ? `💡 Hint (−${this.level.hintCost} pts) · ${left} left` : 'No more hints';
+    $('#btn-hint').innerHTML = left ? `${ICON('bulb', 16)}Hint (−${this.level.hintCost} pts) · ${left} left` : 'No more hints';
     $('#btn-hint').disabled = !left;
   },
   toggleLive(on) {

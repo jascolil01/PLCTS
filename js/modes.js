@@ -448,11 +448,11 @@ Object.assign(App, {
     const q = $('#quick');
     if (!q) return;
     q.insertAdjacentHTML('beforeend', `
-      <button class="qp dbl" id="qp-dbl"><span class="qi">🧩</span><b>Double trouble</b><span>Two faults on one machine. Fixing the obvious one isn't enough.</span></button>
-      <button class="qp shf" id="qp-shf"><span class="qi">🚨</span><b>Breakdown shift</b><span>Three calls in a row. The clock costs $ per minute of downtime.</span></button>
-      <button class="qp drl" id="qp-drl"><span class="qi">📐</span><b>Print-reading drills</b><span>Find wires and devices from the prints. No faults, just practice.</span></button>
-      <button class="qp lrn" id="qp-lrn"><span class="qi">📚</span><b>Learn &amp; calculators</b><span>Short theory primers plus Ohm's law, motor amps, 4-20 mA, RTD and more.</span></button>
-      <button class="qp bld" id="qp-bld"><span class="qi">🧪</span><b>Scenario builder</b><span>Plant your own faults and share the job with a link.</span></button>`);
+      <button class="qp dbl" id="qp-dbl">${ICON('puzzle', 22, 'qi')}<b>Double trouble</b><span>Two faults on one machine. Fixing the obvious one isn't enough.</span></button>
+      <button class="qp shf" id="qp-shf">${ICON('siren', 22, 'qi')}<b>Breakdown shift</b><span>Three calls in a row. The clock costs $ per minute of downtime.</span></button>
+      <button class="qp drl" id="qp-drl">${ICON('ruler', 22, 'qi')}<b>Print-reading drills</b><span>Find wires and devices from the prints. No faults, just practice.</span></button>
+      <button class="qp lrn" id="qp-lrn">${ICON('book', 22, 'qi')}<b>Learn &amp; calculators</b><span>Short theory primers plus Ohm's law, motor amps, 4-20 mA, RTD and more.</span></button>
+      <button class="qp bld" id="qp-bld">${ICON('flask', 22, 'qi')}<b>Scenario builder</b><span>Plant your own faults and share the job with a link.</span></button>`);
     $('#qp-dbl').onclick = () => { const ids = this.randomCombo(); if (ids) this.startCombo(ids, { hide: true }); };
     $('#qp-shf').onclick = () => this.startShift();
     $('#qp-drl').onclick = () => {

@@ -22,6 +22,9 @@ Every meter reading comes from a circuit solver (complex nodal analysis) running
 
 ## What's on the home page
 
+- **Light and dark mode**: the sun/moon button in the header (home page and the troubleshooting screen) switches themes. It follows your device setting until you pick one, then remembers your choice. Machine drawings, prints, the meters and the PLC laptop look the same in both modes
+- **Continue** picks up the next unsolved scenario in the level you last played; the **daily challenge** work order sits next to it
+- **Your training path**: levels grouped into five modules (Foundations, Motors & power, Controls & networks, Plant systems, Mastery). Click a level to open its scenario list below the modules
 - **Training track** switch: **Industrial automation** (19 levels, 475 scenarios) or **HVAC/R** (25 scenarios). Random fault, the daily challenge, Double trouble, Breakdown shift, drills, the builder, progress, badges and the component library only use the track you pick. The choice is saved in your browser
 - **Review queue** (spaced repetition): a job you don't fix, use hints on, take a safety hit on or score under 800 comes back 1 day later. Clean replays push it out to 3 and then 7 days until it's mastered; a miss starts it over
 - **Difficulty tags**: every scenario is Easy, Medium or Hard within its level (`js/track.js`), with a filter on each level card
@@ -91,6 +94,7 @@ left ready to run (disconnect on, overload reset, E-stop released, faults cleare
 ## Code layout
 
 ```
+js/ui.js          light/dark theme switch and the line-icon set used by the interface
 js/solver.js      circuit solver (AC phasors + DC, ohmmeter)
 js/components.js  component models + drawings
 js/sim.js         simulation loop

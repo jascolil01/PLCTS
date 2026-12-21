@@ -727,7 +727,7 @@ const WireLab = {
     rm.call(this);
     const q = $('#quick'); if (!q || $('#qp-wl')) return;
     const p = WireLab.progress(), done = WL_LESSONS.filter(l => p[l.id] && p[l.id].done).length;
-    q.insertAdjacentHTML('beforeend', `<button class="qp wl" id="qp-wl"><span class="qi">🔌</span><b>Wiring Lab</b><span>Wire start/stop circuits, motors, PLC I/O (Allen-Bradley &amp; Siemens), sensors, 4-20 mA and safety relays — then power up and test. ${done}/${WL_LESSONS.length} done</span></button>`);
+    q.insertAdjacentHTML('beforeend', `<button class="qp wl" id="qp-wl">${ICON('plug', 22, 'qi')}<b>Wiring Lab</b><span>Wire start/stop circuits, motors, PLC I/O (Allen-Bradley &amp; Siemens), sensors, 4-20 mA and safety relays — then power up and test. ${done}/${WL_LESSONS.length} done</span></button>`);
     $('#qp-wl').onclick = () => WireLab.open();
   };
 })();

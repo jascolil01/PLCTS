@@ -4,29 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controls Troubleshooting Simulator</title>
+<script>
+  /* pick the theme before anything paints: the saved choice, else the system setting */
+  (function () { var t; try { t = JSON.parse(localStorage.getItem('plcts.theme')); } catch (e) { }
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t; })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#14191f">
+<meta name="theme-color" content="#0b0e12">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <div id="menu-screen">
-  <header class="hero">
-    <div class="hero-in">
-      <h1>⚡ Controls Troubleshooting Simulator</h1>
-      <p>Walk up to a broken machine, read the prints, grab your meter and find the fault. Every reading comes from a real circuit simulation — 480 V three-phase power, a 120 V control transformer, hard-wired relay logic and a 24 VDC PLC.</p>
-      <div class="hero-feat">
-        <span>📏 Multimeter: V~ / V⎓ / Ω / LoZ / MΩ</span><span>🧲 AC/DC clamp on any wire</span><span>🌡 Thermal camera</span><span>📈 Power-quality meter</span><span>🎛 Loop calibrator</span><span>🔒 Lockout / tagout</span><span>📐 Live schematics</span><span>💻 PLC online + forcing</span>
-      </div>
+  <header class="site-h">
+    <div class="wrap site-h-in">
+      <a class="brand" href="#" aria-label="PLCTS home"><span data-ic="logo" data-ic-size="28"></span><span class="brand-t">PLCTS</span></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="#levels-h" class="on">Levels</a>
+        <button id="nav-wl">Wiring Lab</button>
+        <button id="nav-learn">Learn</button>
+        <a href="#progress">Progress</a>
+      </nav>
+      <div id="track" class="track-bar"></div>
+      <button class="ibtn theme-tg" data-theme-toggle aria-label="Switch theme"></button>
     </div>
   </header>
-  <main class="menu-main">
-    <div id="track" class="track-bar"></div>
+  <main class="menu-main wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="status-pill"><i></i><span id="hero-count">Energized</span></div>
+        <h1>Troubleshoot real machines before you touch one.</h1>
+        <p>Walk up to a broken machine, read the prints, grab your meter and find the fault. Every reading comes from a real circuit simulation: 480 V three-phase power, a 120 V control transformer, hard-wired relay logic and a 24 VDC PLC.</p>
+        <div class="hero-cta" id="hero-cta"></div>
+        <ul class="hero-feat" aria-label="Tools">
+          <li>Multimeter V~ / V⎓ / Ω / LoZ / MΩ</li><li>AC/DC clamp</li><li>Thermal camera</li><li>Power quality</li><li>Loop calibrator</li><li>Lockout / tagout</li><li>Live schematics</li><li>PLC online + forcing</li>
+        </ul>
+      </div>
+      <div id="hero-wo" class="wo-card"></div>
+    </section>
     <div id="quick" class="quick"></div>
+    <section class="levels-sec" aria-labelledby="levels-h">
+      <div class="sec-h"><div><h2 id="levels-h">Your training path</h2><p id="levels-sub" class="sub"></p></div></div>
+      <div id="levels"></div>
+    </section>
     <div class="home-grid"><section id="cotd" class="panel-card"></section><section id="progress" class="panel-card"></section></div>
-    <h2>Choose a level</h2>
-    <div id="levels"></div>
     <section class="howto">
       <h2>How it works</h2>
       <div class="howto-grid">
@@ -42,24 +68,35 @@
 
 <div id="game" hidden>
   <header class="topbar">
-    <button class="btn small" id="btn-exit">☰ Scenarios</button>
+    <button class="btn small" id="btn-exit" data-ic="back">Levels</button>
     <div id="sc-title"></div>
     <div class="spacer"></div>
     <div id="loto" class="loto"></div>
-    <div class="clock">⏱ <span id="timer">0:00</span></div>
-    <button class="btn small" id="btn-mute" title="Sound on/off">🔊</button>
-    <button class="btn small" id="btn-help">? Help</button>
+    <div class="clock" data-ic="clock"><span id="timer">0:00</span></div>
+    <button class="ibtn" id="btn-mute" title="Mute sound" aria-label="Mute sound"></button>
+    <button class="ibtn theme-tg" data-theme-toggle aria-label="Switch theme"></button>
+    <button class="btn small" id="btn-help" data-ic="help">Help</button>
   </header>
   <div class="layout">
+    <nav class="rail" aria-label="Tools">
+      <button data-tool="hand" data-ic="hand" data-ic-size="22"><span>Hand</span></button>
+      <button data-tool="meter" data-ic="meter" data-ic-size="22"><span>Meter</span></button>
+      <button data-tool="clamp" data-ic="clamp" data-ic-size="22"><span>Clamp</span></button>
+      <button data-tool="ncvt" data-ic="tick" data-ic-size="22"><span>Tick tester</span></button>
+      <button data-tool="rot" data-ic="rotation" data-ic-size="22"><span>Rotation</span></button>
+      <button data-tool="thermal" data-ic="thermal" data-ic-size="22"><span>Thermal</span></button>
+      <button data-tool="pq" data-ic="pq" data-ic-size="22"><span>Power quality</span></button>
+      <button data-tool="cal" data-ic="cal" data-ic-size="22"><span>Loop cal</span></button>
+    </nav>
     <section class="view">
       <nav class="tabs">
-        <button data-tab="scene" class="active">🏭 Machine &amp; panel</button>
-        <button data-tab="prints">📐 Prints</button>
-        <button data-tab="plc">💻 PLC laptop</button>
+        <button data-tab="scene" class="active" data-ic="factory">Machine &amp; panel</button>
+        <button data-tab="prints" data-ic="print">Prints</button>
+        <button data-tab="plc" data-ic="laptop">PLC laptop</button>
       </nav>
       <div id="tab-scene" class="tab">
         <div id="scene-wrap"></div>
-        <div class="zoom"><button id="zoom-in" title="Zoom in">＋</button><button id="zoom-out" title="Zoom out">－</button><button id="zoom-fit" title="Fit">⤢</button></div>
+        <div class="zoom"><button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button id="zoom-fit" title="Fit to screen" aria-label="Fit to screen">⤢</button></div>
       </div>
       <div id="tab-prints" class="tab" hidden>
         <div class="print-bar">
@@ -73,25 +110,13 @@
     </section>
     <aside class="side">
       <div class="card wo">
-        <div class="card-h">📋 Work order</div>
+        <div class="card-h" data-ic="clipboard" data-ic-size="16">Work order</div>
         <div id="wo-text"></div>
         <div id="hints"></div>
-        <div class="wo-btns"><button class="btn small" id="btn-hint">💡 Hint</button><button class="btn small" id="btn-op">🗣 Ask the operator</button></div>
+        <div class="wo-btns"><button class="btn small" id="btn-hint">Hint</button><button class="btn small" id="btn-op" data-ic="chat" data-ic-size="16">Ask the operator</button></div>
         <div id="drill" hidden></div>
       </div>
-      <div class="card">
-        <div class="seg">
-          <button data-tool="hand">✋ Hand</button>
-          <button data-tool="meter">📏 Multimeter</button>
-          <button data-tool="clamp">🧲 Clamp</button>
-          <button data-tool="ncvt">🖊 Tick tester</button>
-          <button data-tool="rot">🔄 Rotation</button>
-          <button data-tool="thermal">🌡 Thermal cam</button>
-          <button data-tool="pq">📈 Power quality</button>
-          <button data-tool="cal">🎛 Loop calibrator</button>
-        </div>
-        <div id="tool-help" class="small"></div>
-      </div>
+      <div id="tool-help" class="tool-help"></div>
       <div class="meters">
         <div class="dmm">
           <div id="lcd" class="lcd"><span id="beep" class="beep">•)))</span><span id="lcd-val">- - - -</span><span id="lcd-unit">V~</span></div>
@@ -144,14 +169,15 @@
         </div>
       </div>
       <div class="card note-card"><div id="note"></div></div>
-      <div class="card log-card"><div class="card-h">🗒 Activity log</div><div id="log"></div></div>
-      <button class="btn primary big" id="btn-complete">✔ Complete work order</button>
+      <div class="card log-card"><div class="card-h" data-ic="log" data-ic-size="16">Activity log</div><div id="log"></div></div>
+      <button class="btn primary big" id="btn-complete" data-ic="check">Complete work order</button>
     </aside>
   </div>
 </div>
 <div id="popup"></div>
 <div id="tooltip"></div>
 <div id="modal"></div>
+<script src="js/ui.js"></script>
 <script src="js/svg.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/components.js"></script>
